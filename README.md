@@ -10,7 +10,6 @@ Built with **PyMuPDF** and **Pillow**, it handles the three edge cases that brea
 > **Compliance Notice:** This tool inserts a **visual image signature**, not a cryptographic/certificate digital signature (DSC / PKCS#12). If compliance requires tamper-evident signing, apply your certificate signature *after* running this script (signing first will break verification if pages are modified later).
 
 ---
-
 ## Features
 
 - Processes ungrouped folders recursively (`.pdf` and `.PDF`), preserving subfolder structure in `pdfs_out/`
@@ -59,6 +58,11 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+---
+## Repository Structure / Directory tree
+
+<img width="997" height="356" alt="image" src="https://github.com/user-attachments/assets/b11a92c6-5a34-43ef-8300-cc96cc20b197" />
 
 ---
 
