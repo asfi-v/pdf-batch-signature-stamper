@@ -39,7 +39,7 @@ Works on Windows 11, macOS, and Linux.
 
 ### Windows (PowerShell)
 ```powershell
-git clone [https://github.com/](https://github.com/)<your-username>/pdf-batch-signature-stamper.git
+git clone [https://github.com/](https://github.com/asfi-v/pdf-batch-signature-stamper.git)
 cd pdf-batch-signature-stamper
 
 python -m venv .venv
