@@ -170,13 +170,3 @@ python stamp_right.py --keep-bg
 - **Visual only:** `insert_image()` does not lock or cryptographically sign documents. Use a certificate workflow afterward if tamper-evidence is required.
 
 ---
-
-## Privacy Note
-
-The included `.gitignore` blocks `pdfs_in/*`, `pdfs_out/*`, `signature.*`, `*.pdf`, and `*.csv`. Always check `git status` before pushing so no personal signatures or internal documents are uploaded.
-
----
-
-## License
-
-This project uses **PyMuPDF**, which is dual-licensed under the **GNU AGPL-3.0** and a commercial Artifex license. For open-source publication on GitHub, distribute this repository under **GNU AGPL-3.0** (add the official text via GitHub's *Add file → LICENSE* template).
