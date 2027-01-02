@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Batch Signer Studio — stamp_right.py Configurator</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            blueprint: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              800: '#0f4c81',
+              900: '#0c3b66'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars & checkerboard transparency pattern */
+    body {
+      background-color: #f4f6f9;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .checkerboard {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+    }
+
+    .preview-stage {
+      background-color: #e9eef5;
+      background-image: radial-gradient(#cbd5e1 0.75px, transparent 0.75px);
+      background-size: 16px 16px;
+    }
+
+    /* Clean styled range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #1d4ed8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Smooth tab panel scroll */
+    @media (min-width: 1024px) {
+      .left-scroll {
+        max-height: calc(100vh - 118px);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+      }
+      .left-scroll::-webkit-scrollbar {
+        width: 6px;
+      }
+      .left-scroll::-webkit-scrollbar-thumb {
+        background-color: #cbd5e1;
+        border-radius: 999px;
+      }
+    }
+
+    /* Syntax highlight tokens for dark code box */
+    .tok-cmd { color: #38bdf8; font-weight: 600; }
+    .tok-script { color: #f8fafc; }
+    .tok-flag { color: #a78bfa; }
+    .tok-val { color: #6ee7b7; }
+    .tok-str { color: #fde68a; }
+    .tok-comment { color: #64748b; font-style: italic; }
+
+    /* Modal backdrop transition */
+    .modal-open {
+      display: flex !important;
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-800 antialiased overflow-x-hidden">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blueprint-600 to-blueprint-800 flex items-center justify-center text-white shadow-sm shrink-0">
+          <!-- Blueprint PDF Stamp Icon -->
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">PDF Batch Signer</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-blueprint-50 text-blueprint-700 border border-blueprint-100">stamp_right.py GUI</span>
+          </div>
+          <p class="text-[11px] text-slate-500 hidden md:block">100% local in-browser configurator &amp; live sheet previewer — no files leave your PC.</p>
+        </div>
+      </div>
+
+      <!-- Quick Presets -->
+      <div class="hidden xl:flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 px-1.5">Presets</span>
+        <button data-preset="default-a4" class="preset-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-slate-700 hover:text-blueprint-700 hover:bg-blueprint-50 shadow-sm border border-slate-200/80 transition">Default A4</button>
+        <button data-preset="a0-full" class="preset-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-blueprint-700 hover:bg-white transition">A0 Full-Scale</button>
+        <button data-preset="manual-75" class="preset-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-blueprint-700 hover:bg-white transition">Manual + 75 DPI</button>
+        <button data-preset="dry-run" class="preset-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-blueprint-700 hover:bg-white transition">Dry-Run Audit</button>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnReset" title="Reset all options to script defaults" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 hover:text-slate-900 transition">
+          Reset
+        </button>
+        <button id="btnServerModal" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-blueprint-800 bg-blueprint-50 border border-blueprint-200 hover:bg-blueprint-100 transition">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          Local Server Mode
+        </button>
+        <button id="btnDownloadBatTop" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-blueprint-600 hover:bg-blueprint-700 shadow-sm transition">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Download .bat
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Quick Presets Strip -->
+    <div class="xl:hidden border-t border-slate-100 bg-slate-50/80 px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+      <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 mr-1">Presets:</span>
+      <button data-preset="default-a4" class="preset-btn shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-700 border border-slate-200 hover:border-blueprint-300">Default A4</button>
+      <button data-preset="a0-full" class="preset-btn shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-700 border border-slate-200 hover:border-blueprint-300">A0 Full-Scale</button>
+      <button data-preset="manual-75" class="preset-btn shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-700 border border-slate-200 hover:border-blueprint-300">Manual + 75 DPI</button>
+      <button data-preset="dry-run" class="preset-btn shrink-0 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-white text-slate-700 border border-slate-200 hover:border-blueprint-300">Dry-Run Audit</button>
+    </div>
+  </header>
+
+  <!-- Main 2-Column Workspace -->
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 py-4">
+    <!-- Honesty / Local-Only Notice -->
+    <div class="mb-4 px-3.5 py-2 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shadow-xs">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex h-2 w-2 rounded-full bg-emerald-500 shrink-0"></span>
+        <span>
+          <strong class="text-slate-800">Local Offline Studio:</strong> Preview signature placement, transparency cleanup, and jitter live in your browser, then copy the CLI command or download a one-click <code class="font-mono text-[11px] px-1 py-0.5 rounded bg-slate-100 text-slate-800">.bat</code> launcher for <code class="font-mono text-[11px] px-1 py-0.5 rounded bg-slate-100 text-slate-800">stamp_right.py</code>.
+        </span>
+      </div>
+      <span class="text-[11px] text-slate-400">Zero uploads &bull; Visual stamps only (not DSC certificates)</span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN: Control Panel (~480px -> 5 cols on lg, 4 cols on xl) -->
+      <section class="lg:col-span-5 xl:col-span-4 space-y-3 left-scroll pr-0 lg:pr-1">
+
+        <!-- Category Tabs -->
+        <div class="bg-white rounded-xl border border-slate-200 p-1.5 shadow-sm grid grid-cols-5 gap-1 sticky top-0 z-10">
+          <button data-tab="paths" class="ctrl-tab py-1.5 px-1 rounded-lg text-[11px] font-semibold bg-blueprint-600 text-white shadow-xs transition">Paths</button>
+          <button data-tab="placement" class="ctrl-tab py-1.5 px-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-100 transition">Placement</button>
+          <button data-tab="cleanup" class="ctrl-tab py-1.5 px-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-100 transition">Image</button>
+          <button data-tab="jitter" class="ctrl-tab py-1.5 px-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-100 transition">Jitter</button>
+          <button data-tab="dpi" class="ctrl-tab py-1.5 px-1 rounded-lg text-[11px] font-medium text-slate-600 hover:bg-slate-100 transition">DPI</button>
+        </div>
+
+        <!-- TAB 1: Paths & Mode -->
+        <div id="tab-paths" class="tab-panel bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-sm font-semibold text-slate-900">1. Paths &amp; Page Mode</h2>
+            <span class="text-[11px] font-mono text-slate-400">I/O &amp; Normalization</span>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="optInput" class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <span>Input folder</span>
+                <span class="font-mono text-[10px] text-slate-400">-i / --input</span>
+              </label>
+              <input id="optInput" type="text" value="pdfs_in" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blueprint-600/30 focus:border-blueprint-600" placeholder="pdfs_in" />
+            </div>
+
+            <div>
+              <label for="optOutput" class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <span>Output folder</span>
+                <span class="font-mono text-[10px] text-slate-400">-o / --output</span>
+              </label>
+              <input id="optOutput" type="text" value="pdfs_out" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blueprint-600/30 focus:border-blueprint-600" placeholder="pdfs_out" />
+            </div>
+
+            <div>
+              <label for="optSignature" class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <span>Signature image path</span>
+                <span class="font-mono text-[10px] text-slate-400">-s / --signature</span>
+              </label>
+              <input id="optSignature" type="text" value="signature.png" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blueprint-600/30 focus:border-blueprint-600" placeholder="signature.png" />
+            </div>
+
+            <div>
+              <label for="optLog" class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <span>Audit CSV log path</span>
+                <span class="font-mono text-[10px] text-slate-400">--log</span>
+              </label>
+              <input id="optLog" type="text" value="stamp_audit.csv" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blueprint-600/30 focus:border-blueprint-600" placeholder="stamp_audit.csv" />
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <!-- Normalize to A4 -->
+            <label class="flex items-start justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-50 cursor-pointer transition">
+              <div>
+                <div class="text-xs font-semibold text-slate-800">Normalize pages to A4</div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Fits mixed A4–A0 sheets onto A4 while keeping portrait/landscape orientation.</p>
+              </div>
+              <input id="optNormalizeA4" type="checkbox" checked class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blueprint-600 focus:ring-blueprint-600" />
+            </label>
+
+            <!-- Dry Run -->
+            <label class="flex items-start justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-50 cursor-pointer transition">
+              <div>
+                <div class="text-xs font-semibold text-slate-800">Dry-run audit only</div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Inspects page sizes, rotations, and CropBox offsets into CSV without writing PDFs.</p>
+              </div>
+              <input id="optDryRun" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blueprint-600 focus:ring-blueprint-600" />
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 2: Signature & Placement -->
+        <div id="tab-placement" class="tab-panel hidden bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-sm font-semibold text-slate-900">2. Signature &amp; Placement</h2>
+            <span class="text-[11px] font-mono text-slate-400">Drag on preview &rarr;</span>
+          </div>
+
+          <!-- Anchor Segmented Control -->
+          <div>
+            <div class="flex justify-between text-xs font-medium text-slate-700 mb-1.5">
+              <span>Right-edge anchor</span>
+              <span class="font-mono text-[10px] text-slate-400">--anchor</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+              <button data-anchor="top-right" class="anchor-btn py-1.5 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition">top-right</button>
+              <button data-anchor="center-right" class="anchor-btn py-1.5 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition">center-right</button>
+              <button data-anchor="bottom-right" class="anchor-btn py-1.5 rounded-md text-[11px] font-semibold bg-white text-blueprint-700 shadow-xs transition">bottom-right</button>
+            </div>
+          </div>
+
+          <!-- Width Sizing Mode -->
+          <div class="pt-2 border-t border-slate-100 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-800">Width sizing mode</span>
+              <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px]">
+                <button data-width-mode="fixed" class="wmode-btn px-2.5 py-1 rounded-md font-semibold bg-white text-blueprint-700 shadow-xs">Fixed (pt)</button>
+                <button data-width-mode="ratio" class="wmode-btn px-2.5 py-1 rounded-md font-medium text-slate-600">Ratio (%)</button>
+              </div>
+            </div>
+
+            <!-- Fixed Width Controls -->
+            <div id="widthFixedPanel" class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="optSigWidthPt" class="text-slate-700 font-medium">Signature width <span class="font-mono text-[10px] text-slate-400">--sig-width-pt</span></label>
+                <span id="sigWidthMmLabel" class="font-mono text-[11px] text-blueprint-700 font-medium">33.5 mm</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <input id="optSigWidthPtRange" type="range" min="10" max="400" step="1" value="95" class="flex-1" />
+                <input id="optSigWidthPt" type="number" min="1" max="1000" step="1" value="95" class="w-20 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+              </div>
+            </div>
+
+            <!-- Ratio Width Controls -->
+            <div id="widthRatioPanel" class="hidden space-y-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <label for="optSigWidthRatio" class="text-slate-700 font-medium">Width ratio <span class="font-mono text-[10px] text-slate-400">--sig-width-ratio</span></label>
+                  <span id="sigWidthRatioPct" class="font-mono text-[11px] text-blueprint-700 font-medium">11%</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <input id="optSigWidthRatioRange" type="range" min="0.02" max="0.50" step="0.01" value="0.11" class="flex-1" />
+                  <input id="optSigWidthRatio" type="number" min="0.01" max="0.99" step="0.01" value="0.11" class="w-20 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="optMinWidthPt" class="block text-[11px] text-slate-600 mb-1">Min clamp (pt)</label>
+                  <input id="optMinWidthPt" type="number" min="5" max="500" step="1" value="45" class="w-full px-2 py-1 rounded-md border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+                </div>
+                <div>
+                  <label for="optMaxWidthPt" class="block text-[11px] text-slate-600 mb-1">Max clamp (pt)</label>
+                  <input id="optMaxWidthPt" type="number" min="10" max="1000" step="1" value="260" class="w-full px-2 py-1 rounded-md border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Margin Mode -->
+          <div class="pt-2 border-t border-slate-100 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-800">Margin mode</span>
+              <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px]">
+                <button data-margin-mode="fixed" class="mmode-btn px-2.5 py-1 rounded-md font-semibold bg-white text-blueprint-700 shadow-xs">Fixed (pt)</button>
+                <button data-margin-mode="ratio" class="mmode-btn px-2.5 py-1 rounded-md font-medium text-slate-600">Ratio (%)</button>
+              </div>
+            </div>
+
+            <!-- Fixed Margins -->
+            <div id="marginFixedPanel" class="space-y-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <label for="optRightMarginPt" class="text-slate-700 font-medium">Right margin <span class="font-mono text-[10px] text-slate-400">--right-margin-pt</span></label>
+                  <span id="rightMarginMmLabel" class="font-mono text-[11px] text-slate-600">38.8 mm</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <input id="optRightMarginPtRange" type="range" min="0" max="450" step="1" value="110" class="flex-1" />
+                  <input id="optRightMarginPt" type="number" min="0" max="3000" step="1" value="110" class="w-20 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+                </div>
+              </div>
+
+              <div id="yMarginFixedGroup" class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <label id="yMarginFixedLabel" for="optYMarginPt" class="text-slate-700 font-medium">Bottom margin <span class="font-mono text-[10px] text-slate-400">--y-margin-pt</span></label>
+                  <span id="yMarginMmLabel" class="font-mono text-[11px] text-slate-600">9.9 mm</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <input id="optYMarginPtRange" type="range" min="0" max="450" step="1" value="28" class="flex-1" />
+                  <input id="optYMarginPt" type="number" min="0" max="3000" step="1" value="28" class="w-20 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+                </div>
+                <p id="yMarginCenterNote" class="hidden text-[11px] text-slate-400 italic">Not used while anchor is set to center-right.</p>
+              </div>
+            </div>
+
+            <!-- Ratio Margins -->
+            <div id="marginRatioPanel" class="hidden space-y-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <label for="optRightMarginRatio" class="text-slate-700 font-medium">Right margin ratio <span class="font-mono text-[10px] text-slate-400">--right-margin-ratio</span></label>
+                  <span id="rightMarginRatioPct" class="font-mono text-[11px] text-slate-600">18%</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <input id="optRightMarginRatioRange" type="range" min="0" max="0.60" step="0.01" value="0.18" class="flex-1" />
+                  <input id="optRightMarginRatio" type="number" min="0" max="0.90" step="0.01" value="0.18" class="w-20 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+                </div>
+              </div>
+
+              <div id="yMarginRatioGroup" class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <label id="yMarginRatioLabel" for="optYMarginRatio" class="text-slate-700 font-medium">Bottom margin ratio <span class="font-mono text-[10px] text-slate-400">--y-margin-ratio</span></label>
+                  <span id="yMarginRatioPct" class="font-mono text-[11px] text-slate-600">5%</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                  <input id="optYMarginRatioRange" type="range" min="0" max="0.60" step="0.01" value="0.05" class="flex-1" />
+                  <input id="optYMarginRatio" type="number" min="0" max="0.90" step="0.01" value="0.05" class="w-20 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+                </div>
+                <p id="yMarginRatioCenterNote" class="hidden text-[11px] text-slate-400 italic">Not used while anchor is set to center-right.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Background Cleanup & Image Tester -->
+        <div id="tab-cleanup" class="tab-panel hidden bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-sm font-semibold text-slate-900">3. Background Cleanup</h2>
+            <span class="text-[11px] font-mono text-slate-400">Live Canvas Tester</span>
+          </div>
+
+          <!-- Upload Dropzone -->
+          <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-blueprint-500 rounded-xl p-3 text-center bg-slate-50/70 hover:bg-blueprint-50/40 cursor-pointer transition">
+            <input id="sigFileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+            <div class="flex items-center justify-center gap-2 text-xs text-slate-600">
+              <svg class="w-4 h-4 text-blueprint-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span><strong class="text-blueprint-700">Upload signature PNG/JPG</strong> or drag &amp; drop</span>
+            </div>
+            <p id="uploadedSigName" class="text-[10px] text-slate-400 mt-1">Using built-in sample blue signature (white background)</p>
+          </div>
+
+          <button id="btnUseSampleSig" class="hidden w-full py-1 text-[11px] font-medium text-slate-600 hover:text-blueprint-700 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 transition">
+            Switch back to built-in sample signature
+          </button>
+
+          <!-- Keep Background Toggle -->
+          <label class="flex items-start justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-slate-800">Keep original background</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">Skips white-pixel removal (<code class="font-mono text-[10px]">--keep-bg</code>). Empty outer transparent padding is still trimmed.</p>
+            </div>
+            <input id="optKeepBg" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blueprint-600 focus:ring-blueprint-600" />
+          </label>
+
+          <!-- White Threshold Slider -->
+          <div id="thresholdGroup" class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <label for="optWhiteThreshold" class="text-slate-700 font-medium">White threshold <span class="font-mono text-[10px] text-slate-400">--white-threshold</span></label>
+              <span class="text-[11px] text-slate-500">0–255</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <input id="optWhiteThresholdRange" type="range" min="0" max="255" step="1" value="242" class="flex-1" />
+              <input id="optWhiteThreshold" type="number" min="0" max="255" step="1" value="242" class="w-16 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+            </div>
+            <p class="text-[10px] text-slate-400">Pixels with R, G, and B &ge; threshold become transparent. Lower to 220–235 for faint grey scans.</p>
+          </div>
+
+          <!-- Transparent Error Alert -->
+          <div id="sigBlankAlert" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
+            <strong>Warning:</strong> The entire signature became transparent at this threshold! Raise <code class="font-mono">--white-threshold</code> or enable <code class="font-mono">--keep-bg</code>.
+          </div>
+
+          <!-- Before / After Comparison -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="space-y-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-center">Original</div>
+              <div class="h-24 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-2 overflow-hidden">
+                <canvas id="canvasSigOriginal" class="max-w-full max-h-full object-contain"></canvas>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 text-center">Processed (Auto-Cropped)</div>
+              <div class="h-24 rounded-lg border border-slate-200 checkerboard flex items-center justify-center p-2 overflow-hidden">
+                <canvas id="canvasSigProcessed" class="max-w-full max-h-full object-contain"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cropped Stats -->
+          <div class="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-mono text-slate-600">
+            <span>Cropped: <strong id="sigCropDims" class="text-slate-800">—</strong></span>
+            <span>Aspect: <strong id="sigAspectLabel" class="text-slate-800">—</strong></span>
+          </div>
+        </div>
+
+        <!-- TAB 4: Random Jitter -->
+        <div id="tab-jitter" class="tab-panel hidden bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-sm font-semibold text-slate-900">4. Random Placement Jitter</h2>
+            <span class="text-[11px] font-mono text-slate-400">--jitter</span>
+          </div>
+
+          <label class="flex items-start justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-slate-800">Enable random per-page shift</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">Shifts X &amp; Y slightly on every page so consecutive signatures look manually placed.</p>
+            </div>
+            <input id="optJitter" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blueprint-600 focus:ring-blueprint-600" />
+          </label>
+
+          <div id="jitterControls" class="space-y-4 opacity-50 pointer-events-none transition-opacity">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="optJitterMin" class="block text-xs font-medium text-slate-700 mb-1">Min % <span class="font-mono text-[10px] text-slate-400">--jitter-min</span></label>
+                <input id="optJitterMin" type="number" min="0" max="50" step="0.5" value="5" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+              </div>
+              <div>
+                <label for="optJitterMax" class="block text-xs font-medium text-slate-700 mb-1">Max % <span class="font-mono text-[10px] text-slate-400">--jitter-max</span></label>
+                <input id="optJitterMax" type="number" min="0" max="50" step="0.5" value="10" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-medium text-slate-700 mb-1.5">
+                <span>Reference span</span>
+                <span class="font-mono text-[10px] text-slate-400">--jitter-basis</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                <button data-jbasis="sig" class="jbasis-btn py-1.5 px-2 rounded-md text-[11px] font-semibold bg-white text-blueprint-700 shadow-xs transition">
+                  sig (Signature)
+                </button>
+                <button data-jbasis="page" class="jbasis-btn py-1.5 px-2 rounded-md text-[11px] font-medium text-slate-600 hover:text-slate-900 transition">
+                  page (Full page)
+                </button>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-1"><code>sig</code> uses signature width for both X &amp; Y (subtle &amp; safe). <code>page</code> uses full page width/height.</p>
+            </div>
+
+            <div>
+              <label for="optSeed" class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <span>Random seed (optional)</span>
+                <span class="font-mono text-[10px] text-slate-400">--seed</span>
+              </label>
+              <input id="optSeed" type="number" step="1" placeholder="Blank = random every run" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-blueprint-50 border border-blueprint-100 text-xs text-blueprint-900 flex items-center justify-between">
+              <span class="font-medium">Live shift range on sheet:</span>
+              <span id="jitterRangeReadout" class="font-mono font-semibold">&plusmn;1.7 to &plusmn;3.4 mm</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: Size Reduction / DPI -->
+        <div id="tab-dpi" class="tab-panel hidden bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-sm font-semibold text-slate-900">5. Size Reduction / DPI</h2>
+            <span class="text-[11px] font-mono text-slate-400">--dpi</span>
+          </div>
+
+          <label class="flex items-start justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold text-slate-800">Compress output PDFs (Rasterize)</div>
+              <p class="text-[11px] text-slate-500 mt-0.5">Converts pages to RGB JPEG and permanently flattens the signature into the page image.</p>
+            </div>
+            <input id="optDpiEnabled" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blueprint-600 focus:ring-blueprint-600" />
+          </label>
+
+          <div id="dpiControls" class="space-y-4 opacity-50 pointer-events-none transition-opacity">
+            <!-- Quick Chips -->
+            <div>
+              <span class="block text-xs font-medium text-slate-700 mb-1.5">Quick DPI presets</span>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button data-dpi="75" class="dpi-chip py-1.5 rounded-lg text-xs font-semibold border border-blueprint-600 bg-blueprint-50 text-blueprint-700">75 DPI</button>
+                <button data-dpi="120" class="dpi-chip py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">120 DPI</button>
+                <button data-dpi="150" class="dpi-chip py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">150 DPI</button>
+                <button data-dpi="300" class="dpi-chip py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50">300 DPI</button>
+              </div>
+            </div>
+
+            <!-- DPI Slider -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="optDpi" class="text-slate-700 font-medium">Custom DPI <span class="font-mono text-[10px] text-slate-400">36–600</span></label>
+                <span id="dpiResReadout" class="font-mono text-[11px] text-blueprint-700 font-medium">620 &times; 877 px</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <input id="optDpiRange" type="range" min="36" max="600" step="1" value="75" class="flex-1" />
+                <input id="optDpi" type="number" min="36" max="600" step="1" value="75" class="w-16 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+              </div>
+            </div>
+
+            <!-- JPEG Quality -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <label for="optJpegQuality" class="text-slate-700 font-medium">JPEG quality <span class="font-mono text-[10px] text-slate-400">--jpeg-quality</span></label>
+                <span class="text-[11px] text-slate-500">1–100</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <input id="optJpegQualityRange" type="range" min="1" max="100" step="1" value="75" class="flex-1" />
+                <input id="optJpegQuality" type="number" min="1" max="100" step="1" value="75" class="w-16 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono text-right focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+              </div>
+            </div>
+
+            <div id="dpiLowWarn" class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+              <strong>Readability note:</strong> At <strong>75 DPI</strong>, text becomes non-searchable and fine CAD dimension labels on A0 sheets shrunk to A4 may soften. Try <strong>120–150 DPI</strong> if labels look blurry.
+            </div>
+          </div>
+        </div>
+
+        <!-- Smart Live Warnings Strip -->
+        <div id="warningsContainer" class="space-y-2"></div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: Live Interactive Preview + Generated Output Panel -->
+      <section class="lg:col-span-7 xl:col-span-8 space-y-4">
+
+        <!-- Live Preview Card -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Preview Toolbar -->
+          <div class="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Preview Sheet</span>
+              <!-- Size Selector -->
+              <div class="inline-flex bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs">
+                <button data-sheet="A4" class="sheet-btn px-2 py-1 rounded-md text-[11px] font-semibold bg-blueprint-600 text-white">A4</button>
+                <button data-sheet="A3" class="sheet-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:bg-slate-100">A3</button>
+                <button data-sheet="A2" class="sheet-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:bg-slate-100">A2</button>
+                <button data-sheet="A1" class="sheet-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:bg-slate-100">A1</button>
+                <button data-sheet="A0" class="sheet-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:bg-slate-100">A0</button>
+              </div>
+              <!-- Orientation -->
+              <div class="inline-flex bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs">
+                <button data-orient="portrait" class="orient-btn px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-800 text-white">Portrait</button>
+                <button data-orient="landscape" class="orient-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:bg-slate-100">Landscape</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                <input id="optShowCad" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-300 text-blueprint-600 focus:ring-blueprint-600" />
+                CAD Title Block
+              </label>
+              <button id="btnSimJitter" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-blueprint-200 text-blueprint-700 hover:bg-blueprint-50 transition">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Simulate Jitter (10x)
+              </button>
+            </div>
+          </div>
+
+          <!-- Canvas Preview Stage -->
+          <div id="previewStage" class="preview-stage relative w-full h-[380px] sm:h-[440px] flex items-center justify-center p-4 overflow-hidden select-none">
+            <canvas id="previewCanvas" class="w-full h-full cursor-default"></canvas>
+            <div class="absolute bottom-2.5 left-3 px-2 py-0.5 rounded-md bg-white/90 border border-slate-200 text-[10px] font-medium text-slate-500 shadow-2xs pointer-events-none">
+              Tip: Drag the signature directly on the sheet to adjust margins
+            </div>
+            <div id="scaleBadge" class="absolute top-2.5 right-3 px-2 py-0.5 rounded-md bg-blueprint-50/95 border border-blueprint-200 text-[10px] font-mono font-medium text-blueprint-800 shadow-2xs pointer-events-none">
+              A4 &rarr; A4 (100%)
+            </div>
+          </div>
+
+          <!-- Telemetry Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 border-t border-slate-200 bg-slate-50/80 text-xs">
+            <div class="px-3.5 py-2">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Output Page</div>
+              <div id="statOutPage" class="font-mono font-semibold text-slate-800 mt-0.5">210 &times; 297 mm</div>
+              <div id="statOutPagePt" class="font-mono text-[10px] text-slate-400">595 &times; 842 pt</div>
+            </div>
+            <div class="px-3.5 py-2">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Signature Size</div>
+              <div id="statSigSize" class="font-mono font-semibold text-slate-800 mt-0.5">33.5 &times; 12.1 mm</div>
+              <div id="statSigSizePt" class="font-mono text-[10px] text-slate-400">95 &times; 34 pt</div>
+            </div>
+            <div class="px-3.5 py-2">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Output Pixels</div>
+              <div id="statPixels" class="font-mono font-semibold text-emerald-700 mt-0.5">Vector</div>
+              <div id="statPixelsSub" class="font-mono text-[10px] text-slate-400">Original clarity</div>
+            </div>
+            <div class="px-3.5 py-2">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Jitter Shift</div>
+              <div id="statJitter" class="font-mono font-semibold text-slate-600 mt-0.5">Off</div>
+              <div id="statJitterSub" class="font-mono text-[10px] text-slate-400">Fixed position</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Generated Output Panel -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Output Tabs & Actions -->
+          <div class="px-3.5 py-2 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1 overflow-x-auto">
+              <button data-out="python" class="out-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-blueprint-700 border border-slate-200 shadow-2xs shrink-0">Python CLI</button>
+              <button data-out="batcli" class="out-tab px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white shrink-0">run_stamp.bat CLI</button>
+              <button data-out="batfile" class="out-tab px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white shrink-0">Custom .bat File</button>
+              <button data-out="presets" class="out-tab px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white shrink-0">Local Presets</button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <label id="showAllFlagsLabel" class="inline-flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer select-none">
+                <input id="optShowAllFlags" type="checkbox" class="h-3.5 w-3.5 rounded border-slate-300 text-blueprint-600" />
+                Show all flags
+              </label>
+              <button id="btnCopyCode" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white transition">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span id="copyBtnText">Copy</span>
+              </button>
+              <button id="btnDownloadBat" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blueprint-600 hover:bg-blueprint-700 text-white transition">
+                Download .bat
+              </button>
+            </div>
+          </div>
+
+          <!-- Code Output Views -->
+          <div id="out-code-wrap" class="bg-slate-900 p-4 font-mono text-xs leading-relaxed overflow-x-auto">
+            <pre id="codeDisplay" class="text-slate-100 whitespace-pre"></pre>
+            <div id="batExtraOpts" class="hidden mt-3 pt-3 border-t border-slate-700/80 flex items-center gap-2 text-[11px] text-slate-300 font-sans">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="optBatAutoOpen" type="checkbox" checked class="h-3.5 w-3.5 rounded border-slate-600 bg-slate-800 text-blueprint-500" />
+                Auto-open output folder (<code class="font-mono text-amber-200">pdfs_out</code>) when finished
+              </label>
+            </div>
+          </div>
+
+          <!-- Local Presets Panel -->
+          <div id="out-presets-wrap" class="hidden p-4 space-y-3 bg-white">
+            <div class="flex flex-wrap gap-2">
+              <input id="presetNameInput" type="text" placeholder="Preset name (e.g., Tender A0 Landscape)" class="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blueprint-600/30" />
+              <button id="btnSavePreset" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blueprint-600 text-white hover:bg-blueprint-700 transition">Save Preset</button>
+              <button id="btnExportJson" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Export JSON</button>
+              <label class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer transition">
+                Import JSON
+                <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+              </label>
+            </div>
+            <div id="savedPresetsList" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- Optional Local Server Mode Modal -->
+  <div id="serverModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Optional: Connect to Local Python Server</h3>
+          <p class="text-[11px] text-slate-500">Run <code class="font-mono">stamp_right.py</code> straight from your browser on <code class="font-mono">127.0.0.1</code></p>
+        </div>
+        <button id="btnCloseModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition" aria-label="Close modal">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-xs text-slate-600 max-h-[75vh] overflow-y-auto">
+        <p>By default, this standalone HTML page + <strong>Download .bat</strong> gives you full one-click batch runs with zero extra setup. If you want a true local web server that triggers Python directly:</p>
+        <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
+          <li>Install Flask in your existing <code class="font-mono">.venv</code>: <code class="font-mono px-1.5 py-0.5 rounded bg-slate-100">pip install flask</code></li>
+          <li>Save the snippet below as <code class="font-mono px-1.5 py-0.5 rounded bg-slate-100">local_ui_server.py</code> next to <code class="font-mono">stamp_right.py</code>.</li>
+          <li>Run <code class="font-mono px-1.5 py-0.5 rounded bg-slate-100">python local_ui_server.py</code> and open <code class="font-mono">http://127.0.0.1:5055</code>.</li>
+        </ol>
+        <div class="relative rounded-xl bg-slate-900 p-3.5 font-mono text-[11px] leading-relaxed text-slate-100 overflow-x-auto">
+          <button id="btnCopyFlask" class="absolute top-2.5 right-2.5 px-2 py-1 rounded-md text-[10px] font-sans font-semibold bg-slate-700 hover:bg-slate-600 text-white transition">Copy</button>
+<pre id="flaskCode">from flask import Flask, request, jsonify, send_file
+import subprocess, sys
+
+app = Flask(__name__)
+
+@app.route("/")
+def index():
+    return send_file("pdf_batch_signer_studio.html")
+
+@app.route("/api/run", methods=["POST"])
+def run_stamp():
+    args = request.json.get("args", [])
+    # Security: only bind to 127.0.0.1 for local desktop use
+    cmd = [sys.executable, "stamp_right.py", *args]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    return jsonify({
+        "ok": res.returncode == 0,
+        "stdout": res.stdout,
+        "stderr": res.stderr,
+    })
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5055, debug=False)</pre>
+        </div>
+        <p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          <strong>Local safety:</strong> Always keep <code class="font-mono">host="127.0.0.1"</code> so only your PC can reach this server.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script>
+    (() => {
+      // Exact constants matching stamp_right.py
+      const A4_SHORT_PT = 595.2756; // 210 mm
+      const A4_LONG_PT = 841.8898;  // 297 mm
+      const PT_TO_MM = 25.4 / 72.0;
+      const MM_TO_PT = 72.0 / 25.4;
+
+      const SHEET_MM = {
+        A4: [210, 297],
+        A3: [297, 420],
+        A2: [420, 594],
+        A1: [594, 841],
+        A0: [841, 1189],
+      };
+
+      const DEFAULTS = {
+        input: 'pdfs_in',
+        output: 'pdfs_out',
+        signature: 'signature.png',
+        log: 'stamp_audit.csv',
+        normalizeA4: true,
+        dryRun: false,
+        anchor: 'bottom-right',
+        widthMode: 'fixed',      // 'fixed' | 'ratio'
+        sigWidthPt: 95,
+        sigWidthRatio: 0.11,
+        minWidthPt: 45,
+        maxWidthPt: 260,
+        marginMode: 'fixed',     // 'fixed' | 'ratio'
+        rightMarginPt: 110,
+        yMarginPt: 28,
+        rightMarginRatio: 0.18,
+        yMarginRatio: 0.05,
+        keepBg: false,
+        whiteThreshold: 242,
+        jitter: false,
+        jitterMin: 5,
+        jitterMax: 10,
+        jitterBasis: 'sig',      // 'sig' | 'page'
+        seed: '',
+        dpiEnabled: false,
+        dpi: 75,
+        jpegQuality: 75,
+        batAutoOpen: true,
+        showAllFlags: false,
+      };
+
+      const state = {
+        ...DEFAULTS,
+        sheet: 'A4',
+        orient: 'portrait',
+        showCad: true,
+        activeTab: 'paths',
+        activeOut: 'python',
+        sigOriginalImg: null,     // HTMLImageElement / Canvas
+        sigProcessedCanvas: null, // Cropped transparent canvas
+        sigAspect: 0.36,
+        sigIsBlank: false,
+        sigFileName: 'sample signature (built-in)',
+        jitterSamples: [],        // Array of 10 simulated {x0, y0, dx, dy, sigW, sigH}
+        activeJitterIdx: 0,
+      };
+
+      // DOM helpers
+      const $ = (id) => document.getElementById(id);
+
+      // Copy utility compatible with local files and iframes
+      function copyText(text, btnLabelEl, originalText = 'Copy') {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          if (btnLabelEl) {
+            btnLabelEl.textContent = 'Copied!';
+            setTimeout(() => { btnLabelEl.textContent = originalText; }, 1400);
+          }
+        } catch (err) {
+          console.error('Copy failed:', err);
+        }
+        document.body.removeChild(ta);
+      }
+
+      // Quote path for CLI if it contains spaces or special characters
+      function quoteArg(val) {
+        const s = String(val).trim();
+        if (!s) return '""';
+        if (/[\s"&|<>^]/.test(s)) {
+          return `"${s.replace(/"/g, '\\"')}"`;
+        }
+        return s;
+      }
+
+      // Build built-in sample handwritten blue signature on white background
+      function createSampleSignatureCanvas() {
+        const c = document.createElement('canvas');
+        c.width = 460;
+        c.height = 190;
+        const ctx = c.getContext('2d');
+        // Solid white background so threshold removal visibly demonstrates itself
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        // Subtle off-white scan tint corner to show threshold sensitivity
+        ctx.fillStyle = '#f9fafb';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        // Handwritten-style ink strokes
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(42, 138);
+        ctx.bezierCurveTo(68, 70, 118, 22, 126, 42);
+        ctx.bezierCurveTo(132, 62, 80, 140, 108, 128);
+        ctx.bezierCurveTo(135, 116, 155, 68, 162, 92);
+        ctx.bezierCurveTo(166, 108, 158, 126, 178, 118);
+        ctx.bezierCurveTo(195, 110, 212, 82, 222, 95);
+        ctx.bezierCurveTo(230, 105, 220, 124, 245, 116);
+        ctx.bezierCurveTo(285, 102, 330, 74, 412, 62);
+        ctx.stroke();
+
+        // Flourish loop & underline
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(280, 130);
+        ctx.bezierCurveTo(320, 124, 375, 114, 418, 106);
+        ctx.stroke();
+
+        // Cross stroke
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(138, 78);
+        ctx.lineTo(188, 68);
+        ctx.stroke();
+
+        return c;
+      }
+
+      // Process signature image: strip near-white pixels & auto-crop to non-transparent bbox
+      function processSignatureImage() {
+        const src = state.sigOriginalImg;
+        if (!src) return;
+
+        const w = src.width || src.naturalWidth;
+        const h = src.height || src.naturalHeight;
+        if (!w || !h) return;
+
+        // Draw Original preview
+        const origCanvas = $('canvasSigOriginal');
+        origCanvas.width = w;
+        origCanvas.height = h;
+        const octx = origCanvas.getContext('2d');
+        octx.clearRect(0, 0, w, h);
+        octx.drawImage(src, 0, 0, w, h);
+
+        // Offscreen processing
+        const work = document.createElement('canvas');
+        work.width = w;
+        work.height = h;
+        const wctx = work.getContext('2d');
+        wctx.drawImage(src, 0, 0, w, h);
+
+        const imgData = wctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const thr = Number(state.whiteThreshold);
+        const removeBg = !state.keepBg;
+
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            let a = data[idx + 3];
+
+            if (removeBg && a > 0 && r >= thr && g >= thr && b >= thr) {
+              a = 0;
+              data[idx + 3] = 0;
+            }
+
+            if (a > 0) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+
+        const procCanvas = $('canvasSigProcessed');
+        if (maxX < minX || maxY < minY) {
+          // Entire image became transparent
+          state.sigIsBlank = true;
+          state.sigProcessedCanvas = null;
+          procCanvas.width = 160;
+          procCanvas.height = 60;
+          procCanvas.getContext('2d').clearRect(0, 0, 160, 60);
+          $('sigBlankAlert').classList.remove('hidden');
+          $('sigCropDims').textContent = '0 × 0 px';
+          $('sigAspectLabel').textContent = '—';
+          return;
+        }
+
+        state.sigIsBlank = false;
+        $('sigBlankAlert').classList.add('hidden');
+
+        wctx.putImageData(imgData, 0, 0);
+        const cropW = maxX - minX + 1;
+        const cropH = maxY - minY + 1;
+
+        const cropped = document.createElement('canvas');
+        cropped.width = cropW;
+        cropped.height = cropH;
+        cropped.getContext('2d').drawImage(work, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+
+        state.sigProcessedCanvas = cropped;
+        state.sigAspect = cropH / cropW;
+
+        procCanvas.width = cropW;
+        procCanvas.height = cropH;
+        procCanvas.getContext('2d').drawImage(cropped, 0, 0);
+
+        $('sigCropDims').textContent = `${cropW} × ${cropH} px`;
+        $('sigAspectLabel').textContent = state.sigAspect.toFixed(2);
+      }
+
+      // Compute exact geometry matching stamp_right.py
+      function getSheetDimsPt() {
+        const [sMm, lMm] = SHEET_MM[state.sheet];
+        const wMm = state.orient === 'landscape' ? lMm : sMm;
+        const hMm = state.orient === 'landscape' ? sMm : lMm;
+        return { w: wMm * MM_TO_PT, h: hMm * MM_TO_PT, wMm, hMm };
+      }
+
+      function getWorkRectPt() {
+        const orig = getSheetDimsPt();
+        if (state.normalizeA4) {
+          if (orig.w >= orig.h) {
+            return { w: A4_LONG_PT, h: A4_SHORT_PT, origW: orig.w, origH: orig.h };
+          }
+          return { w: A4_SHORT_PT, h: A4_LONG_PT, origW: orig.w, origH: orig.h };
+        }
+        return { w: orig.w, h: orig.h, origW: orig.w, origH: orig.h };
+      }
+
+      function computeSignatureBox(workW, workH, aspect) {
+        let sigW = state.widthMode === 'ratio'
+          ? Math.max(state.minWidthPt, Math.min(state.maxWidthPt, workW * state.sigWidthRatio))
+          : state.sigWidthPt;
+
+        sigW = Math.min(sigW, workW * 0.9);
+        let sigH = sigW * aspect;
+        if (sigH > workH * 0.9) {
+          sigH = workH * 0.9;
+          sigW = sigH / aspect;
+        }
+
+        const rightMargin = state.marginMode === 'ratio'
+          ? workW * state.rightMarginRatio
+          : state.rightMarginPt;
+        const yMargin = state.marginMode === 'ratio'
+          ? workH * state.yMarginRatio
+          : state.yMarginPt;
+
+        const baseX1 = workW - rightMargin;
+        let baseX0 = baseX1 - sigW;
+        let baseY0;
+
+        if (state.anchor === 'bottom-right') {
+          baseY0 = (workH - yMargin) - sigH;
+        } else if (state.anchor === 'top-right') {
+          baseY0 = yMargin;
+        } else {
+          baseY0 = (workH / 2) - (sigH / 2);
+        }
+
+        baseX0 = Math.max(0, Math.min(baseX0, workW - sigW));
+        baseY0 = Math.max(0, Math.min(baseY0, workH - sigH));
+
+        return { baseX0, baseY0, sigW, sigH, rightMargin, yMargin };
+      }
+
+      // Generate 10 simulated jitter samples matching stamp_right.py
+      function simulateJitterSamples() {
+        const work = getWorkRectPt();
+        const box = computeSignatureBox(work.w, work.h, state.sigAspect);
+        const minPct = Math.min(state.jitterMin, state.jitterMax);
+        const maxPct = Math.max(state.jitterMin, state.jitterMax);
+
+        const spanX = state.jitterBasis === 'page' ? work.w : box.sigW;
+        const spanY = state.jitterBasis === 'page' ? work.h : box.sigW;
+
+        const samples = [];
+        for (let i = 0; i < 10; i++) {
+          const fracX = (minPct + Math.random() * (maxPct - minPct)) / 100;
+          const fracY = (minPct + Math.random() * (maxPct - minPct)) / 100;
+          const dirX = Math.random() < 0.5 ? -1 : 1;
+          const dirY = Math.random() < 0.5 ? -1 : 1;
+          let x0 = box.baseX0 + dirX * spanX * fracX;
+          let y0 = box.baseY0 + dirY * spanY * fracY;
+          x0 = Math.max(0, Math.min(x0, work.w - box.sigW));
+          y0 = Math.max(0, Math.min(y0, work.h - box.sigH));
+          samples.push({
+            x0,
+            y0,
+            dx: x0 - box.baseX0,
+            dy: y0 - box.baseY0,
+            sigW: box.sigW,
+            sigH: box.sigH,
+          });
+        }
+        state.jitterSamples = samples;
+        state.activeJitterIdx = 0;
+      }
+
+      // Current preview canvas transform cache for dragging
+      let viewMetrics = { pageX: 0, pageY: 0, pageW: 1, pageH: 1, scale: 1, workW: 595, workH: 842 };
+      let isDraggingSig = false;
+      let dragOffsetPt = { x: 0, y: 0 };
+      let isHoveringSig = false;
+
+      // High-DPI Preview Rendering
+      function renderPreview() {
+        const canvas = $('previewCanvas');
+        const stage = $('previewStage');
+        const dpr = window.devicePixelRatio || 1;
+        const cw = stage.clientWidth;
+        const ch = stage.clientHeight;
+        canvas.width = Math.max(1, Math.floor(cw * dpr));
+        canvas.height = Math.max(1, Math.floor(ch * dpr));
+        canvas.style.width = `${cw}px`;
+        canvas.style.height = `${ch}px`;
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, cw, ch);
+
+        const work = getWorkRectPt();
+        const pad = 28;
+        const scale = Math.min((cw - pad * 2) / work.w, (ch - pad * 2) / work.h);
+        const pageW = work.w * scale;
+        const pageH = work.h * scale;
+        const pageX = (cw - pageW) / 2;
+        const pageY = (ch - pageH) / 2;
+
+        viewMetrics = { pageX, pageY, pageW, pageH, scale, workW: work.w, workH: work.h };
+
+        // Paper shadow & sheet
+        ctx.save();
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(pageX, pageY, pageW, pageH);
+        ctx.restore();
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pageX, pageY, pageW, pageH);
+
+        // Optional CAD title block & engineering mockup
+        if (state.showCad) {
+          ctx.save();
+          const m = Math.max(6, Math.min(pageW, pageH) * 0.03);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(pageX + m, pageY + m, pageW - m * 2, pageH - m * 2);
+
+          // Faint grid
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+          ctx.lineWidth = 0.75;
+          const step = Math.max(20, pageW / 12);
+          ctx.beginPath();
+          for (let gx = pageX + m + step; gx < pageX + pageW - m; gx += step) {
+            ctx.moveTo(gx, pageY + m);
+            ctx.lineTo(gx, pageY + pageH - m);
+          }
+          for (let gy = pageY + m + step; gy < pageY + pageH - m; gy += step) {
+            ctx.moveTo(pageX + m, gy);
+            ctx.lineTo(pageX + pageW - m, gy);
+          }
+          ctx.stroke();
+
+          if (work.w >= work.h) {
+            // Landscape engineering title block strip on right
+            const tbW = pageW * 0.095;
+            const tbX = pageX + pageW - m - tbW;
+            ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
+            ctx.fillRect(tbX, pageY + m, tbW, pageH - m * 2);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(tbX, pageY + m, tbW, pageH - m * 2);
+            ctx.beginPath();
+            for (let k = 1; k <= 5; k++) {
+              const ly = pageY + m + (pageH - m * 2) * (k * 0.16);
+              ctx.moveTo(tbX, ly);
+              ctx.lineTo(tbX + tbW, ly);
+            }
+            ctx.stroke();
+
+            // Mock plan diagram
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(pageX + m * 2.5, pageY + m * 2.5, pageW * 0.65, pageH * 0.62);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = `600 ${Math.max(8, Math.round(pageH * 0.025))}px Inter, sans-serif`;
+            ctx.fillText('GENERAL ARRANGEMENT / DRAWING', pageX + m * 3.5, pageY + m * 4.5);
+          } else {
+            // Portrait document lines & footer
+            ctx.fillStyle = '#cbd5e1';
+            const lineX = pageX + pageW * 0.11;
+            const lineW = pageW * 0.78;
+            ctx.fillRect(lineX, pageY + pageH * 0.11, lineW * 0.45, 5);
+            for (let row = 0; row < 12; row++) {
+              ctx.fillRect(lineX, pageY + pageH * (0.18 + row * 0.048), lineW * (row % 3 === 2 ? 0.72 : 1), 3);
+            }
+            ctx.fillStyle = '#64748b';
+            ctx.font = `500 ${Math.max(8, Math.round(pageH * 0.022))}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('Page 13 of 14', pageX + pageW / 2, pageY + pageH - Math.max(12, pageH * 0.045));
+            ctx.textAlign = 'left';
+          }
+          ctx.restore();
+        }
+
+        // Compute signature rect
+        const box = computeSignatureBox(work.w, work.h, state.sigAspect);
+
+        // If jitter is enabled and samples exist, draw ghost cloud
+        let activeX0 = box.baseX0;
+        let activeY0 = box.baseY0;
+        let activeDx = 0;
+        let activeDy = 0;
+
+        if (state.jitter && state.jitterSamples.length > 0) {
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1;
+          state.jitterSamples.forEach((s, idx) => {
+            if (idx === state.activeJitterIdx) return;
+            ctx.strokeStyle = 'rgba(29, 78, 216, 0.28)';
+            ctx.fillStyle = 'rgba(29, 78, 216, 0.04)';
+            ctx.fillRect(pageX + s.x0 * scale, pageY + s.y0 * scale, s.sigW * scale, s.sigH * scale);
+            ctx.strokeRect(pageX + s.x0 * scale, pageY + s.y0 * scale, s.sigW * scale, s.sigH * scale);
+          });
+          ctx.restore();
+
+          const active = state.jitterSamples[state.activeJitterIdx];
+          if (active) {
+            activeX0 = active.x0;
+            activeY0 = active.y0;
+            activeDx = active.dx;
+            activeDy = active.dy;
+          }
+        }
+
+        const sx = pageX + activeX0 * scale;
+        const sy = pageY + activeY0 * scale;
+        const sw = box.sigW * scale;
+        const sh = box.sigH * scale;
+
+        // Draw signature bounding box + margin guide lines when hovering/dragging
+        if (isHoveringSig || isDraggingSig) {
+          ctx.save();
+          ctx.strokeStyle = '#1d4ed8';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 3]);
+          // Right margin guide line
+          ctx.beginPath();
+          ctx.moveTo(sx + sw, sy + sh / 2);
+          ctx.lineTo(pageX + pageW, sy + sh / 2);
+          ctx.stroke();
+          // Vertical guide line
+          if (state.anchor === 'bottom-right') {
+            ctx.beginPath();
+            ctx.moveTo(sx + sw / 2, sy + sh);
+            ctx.lineTo(sx + sw / 2, pageY + pageH);
+            ctx.stroke();
+          } else if (state.anchor === 'top-right') {
+            ctx.beginPath();
+            ctx.moveTo(sx + sw / 2, pageY);
+            ctx.lineTo(sx + sw / 2, sy);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(29, 78, 216, 0.08)';
+          ctx.fillRect(sx, sy, sw, sh);
+          ctx.strokeRect(sx, sy, sw, sh);
+          ctx.restore();
+        } else {
+          // Subtle anchor outline
+          ctx.save();
+          ctx.strokeStyle = 'rgba(29, 78, 216, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 2]);
+          ctx.strokeRect(sx, sy, sw, sh);
+          ctx.restore();
+        }
+
+        // Draw processed signature image
+        if (state.sigProcessedCanvas && !state.sigIsBlank) {
+          ctx.drawImage(state.sigProcessedCanvas, sx, sy, sw, sh);
+        } else {
+          ctx.save();
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+          ctx.strokeStyle = '#ef4444';
+          ctx.fillRect(sx, sy, sw, sh);
+          ctx.strokeRect(sx, sy, sw, sh);
+          ctx.restore();
+        }
+
+        // Update scale badge & telemetry readouts
+        const scalePct = Math.round((work.w / work.origW) * 100);
+        const outLabel = state.normalizeA4 ? 'A4' : state.sheet;
+        $('scaleBadge').textContent = `${state.sheet} → ${outLabel} (${scalePct}%)`;
+
+        $('statOutPage').textContent = `${(work.w * PT_TO_MM).toFixed(1)} × ${(work.h * PT_TO_MM).toFixed(1)} mm`;
+        $('statOutPagePt').textContent = `${work.w.toFixed(0)} × ${work.h.toFixed(0)} pt`;
+
+        $('statSigSize').textContent = `${(box.sigW * PT_TO_MM).toFixed(1)} × ${(box.sigH * PT_TO_MM).toFixed(1)} mm`;
+        $('statSigSizePt').textContent = `${box.sigW.toFixed(1)} × ${box.sigH.toFixed(1)} pt`;
+
+        if (state.dpiEnabled) {
+          const pxW = Math.round((work.w / 72) * state.dpi);
+          const pxH = Math.round((work.h / 72) * state.dpi);
+          $('statPixels').textContent = `${pxW} × ${pxH} px`;
+          $('statPixels').className = 'font-mono font-semibold text-blueprint-700 mt-0.5';
+          $('statPixelsSub').textContent = `${state.dpi} DPI JPEG q${state.jpegQuality}`;
+          $('dpiResReadout').textContent = `${pxW} × ${pxH} px`;
+        } else {
+          $('statPixels').textContent = 'Vector';
+          $('statPixels').className = 'font-mono font-semibold text-emerald-700 mt-0.5';
+          $('statPixelsSub').textContent = 'Original clarity';
+        }
+
+        if (state.jitter) {
+          $('statJitter').textContent = `${(activeDx * PT_TO_MM).toFixed(1)}, ${(activeDy * PT_TO_MM).toFixed(1)} mm`;
+          $('statJitter').className = 'font-mono font-semibold text-blueprint-700 mt-0.5';
+          $('statJitterSub').textContent = `${state.jitterMin}%–${state.jitterMax}% (${state.jitterBasis})`;
+        } else {
+          $('statJitter').textContent = 'Off';
+          $('statJitter').className = 'font-mono font-semibold text-slate-600 mt-0.5';
+          $('statJitterSub').textContent = 'Fixed position';
+        }
+
+        // Update live jitter range helper readout in Tab 4
+        const spanX = state.jitterBasis === 'page' ? work.w : box.sigW;
+        const spanY = state.jitterBasis === 'page' ? work.h : box.sigW;
+        const minXmm = (spanX * (state.jitterMin / 100) * PT_TO_MM).toFixed(1);
+        const maxXmm = (spanX * (state.jitterMax / 100) * PT_TO_MM).toFixed(1);
+        if (state.jitterBasis === 'sig') {
+          $('jitterRangeReadout').textContent = `±${minXmm} to ±${maxXmm} mm`;
+        } else {
+          const minYmm = (spanY * (state.jitterMin / 100) * PT_TO_MM).toFixed(1);
+          const maxYmm = (spanY * (state.jitterMax / 100) * PT_TO_MM).toFixed(1);
+          $('jitterRangeReadout').textContent = `X: ±${minXmm}–${maxXmm} | Y: ±${minYmm}–${maxYmm} mm`;
+        }
+      }
+
+      // Build CLI arguments array (only non-default unless showAllFlags is true)
+      function buildCliArgs(includeAll = false) {
+        const args = [];
+        const add = (flag, val, isDefault) => {
+          if (includeAll || !isDefault) {
+            if (val === undefined || val === null) args.push(flag);
+            else args.push(flag, String(val));
+          }
+        };
+
+        add('-i', quoteArg(state.input), state.input === DEFAULTS.input);
+        add('-o', quoteArg(state.output), state.output === DEFAULTS.output);
+        add('-s', quoteArg(state.signature), state.signature === DEFAULTS.signature);
+        add('--log', quoteArg(state.log), state.log === DEFAULTS.log);
+
+        if (!state.normalizeA4) {
+          args.push('--no-normalize-a4');
+        } else if (includeAll) {
+          args.push('--normalize-a4');
+        }
+
+        if (state.dryRun) args.push('--dry-run');
+
+        add('--anchor', state.anchor, state.anchor === DEFAULTS.anchor);
+
+        if (state.widthMode === 'ratio') {
+          add('--sig-width-ratio', state.sigWidthRatio, false);
+          add('--min-width-pt', state.minWidthPt, state.minWidthPt === DEFAULTS.minWidthPt);
+          add('--max-width-pt', state.maxWidthPt, state.maxWidthPt === DEFAULTS.maxWidthPt);
+        } else {
+          add('--sig-width-pt', state.sigWidthPt, state.sigWidthPt === DEFAULTS.sigWidthPt);
+        }
+
+        if (state.marginMode === 'ratio') {
+          add('--right-margin-ratio', state.rightMarginRatio, false);
+          if (state.anchor !== 'center-right') {
+            add('--y-margin-ratio', state.yMarginRatio, false);
+          }
+        } else {
+          add('--right-margin-pt', state.rightMarginPt, state.rightMarginPt === DEFAULTS.rightMarginPt);
+          if (state.anchor !== 'center-right') {
+            add('--y-margin-pt', state.yMarginPt, state.yMarginPt === DEFAULTS.yMarginPt);
+          }
+        }
+
+        if (state.keepBg) {
+          args.push('--keep-bg');
+        } else {
+          add('--white-threshold', state.whiteThreshold, state.whiteThreshold === DEFAULTS.whiteThreshold);
+        }
+
+        if (state.jitter) {
+          args.push('--jitter');
+          add('--jitter-min', state.jitterMin, state.jitterMin === DEFAULTS.jitterMin);
+          add('--jitter-max', state.jitterMax, state.jitterMax === DEFAULTS.jitterMax);
+          add('--jitter-basis', state.jitterBasis, state.jitterBasis === DEFAULTS.jitterBasis);
+          if (String(state.seed).trim() !== '') {
+            add('--seed', String(state.seed).trim(), false);
+          }
+        }
+
+        if (state.dpiEnabled) {
+          add('--dpi', state.dpi, false);
+          add('--jpeg-quality', state.jpegQuality, state.jpegQuality === DEFAULTS.jpegQuality);
+        }
+
+        return args;
+      }
+
+      function generateCustomBat() {
+        const args = buildCliArgs(state.showAllFlags).join(' ');
+        const autoOpenLine = state.batAutoOpen
+          ? `if exist "%~dp0${state.output.replace(/"/g, '')}" start "" "%~dp0${state.output.replace(/"/g, '')}"\r\n`
+          : '';
+        return [
+          '@echo off',
+          'setlocal',
+          'title PDF Batch Signature Stamper',
+          '',
+          'cd /d "%~dp0"',
+          'set "SCRIPT=%~dp0stamp_right.py"',
+          'set "VENV_PY=%~dp0.venv\\Scripts\\python.exe"',
+          '',
+          'if not exist "%SCRIPT%" (',
+          '    echo [ERROR] Could not find stamp_right.py in: %~dp0',
+          '    pause',
+          '    exit /b 1',
+          ')',
+          '',
+          'if exist "%VENV_PY%" (',
+          '    set "PY_EXE=%VENV_PY%"',
+          ') else (',
+          '    set "PY_EXE=python"',
+          ')',
+          '',
+          'echo Running stamp_right.py...',
+          `"%PY_EXE%" "%SCRIPT%"${args ? ' ' + args : ''}`,
+          'set "EXIT_CODE=%errorlevel%"',
+          '',
+          'echo.',
+          'if not "%EXIT_CODE%"=="0" (',
+          '    echo [FAILED] Script exited with error code %EXIT_CODE%.',
+          ') else (',
+          '    echo [DONE] Finished successfully.',
+          `    ${autoOpenLine.trim()}`,
+          ')',
+          '',
+          'echo.',
+          'pause',
+          'exit /b %EXIT_CODE%',
+        ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === '')).join('\n');
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function highlightCli(prefix, args) {
+        const parts = [`<span class="tok-cmd">${escapeHtml(prefix)}</span>`];
+        for (let i = 0; i < args.length; i++) {
+          const tok = args[i];
+          if (tok.startsWith('-')) {
+            parts.push(`<span class="tok-flag">${escapeHtml(tok)}</span>`);
+          } else {
+            parts.push(`<span class="tok-val">${escapeHtml(tok)}</span>`);
+          }
+        }
+        return parts.join(' ');
+      }
+
+      function renderOutputCode() {
+        const args = buildCliArgs(state.showAllFlags);
+        const codeEl = $('codeDisplay');
+
+        if (state.activeOut === 'python') {
+          codeEl.innerHTML = highlightCli('python stamp_right.py', args);
+        } else if (state.activeOut === 'batcli') {
+          codeEl.innerHTML = highlightCli('.\\run_stamp.bat', args);
+        } else if (state.activeOut === 'batfile') {
+          const bat = generateCustomBat();
+          codeEl.innerHTML = escapeHtml(bat)
+            .replace(/^(echo .*)$/gm, '<span class="tok-str">$1</span>')
+            .replace(/(--[\w-]+)/g, '<span class="tok-flag">$1</span>');
+        }
+      }
+
+      function getCurrentRawOutput() {
+        const args = buildCliArgs(state.showAllFlags);
+        if (state.activeOut === 'python') return ['python stamp_right.py', ...args].join(' ');
+        if (state.activeOut === 'batcli') return ['.\\run_stamp.bat', ...args].join(' ');
+        return generateCustomBat();
+      }
+
+      function downloadCustomBat() {
+        const content = generateCustomBat().replace(/\n/g, '\r\n');
+        const blob = new Blob([content], { type: 'application/x-bat;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'run_stamp_custom.bat';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // Smart live validation warnings
+      function renderWarnings() {
+        const msgs = [];
+        if (state.sigIsBlank) {
+          msgs.push({ level: 'red', text: 'Signature image became fully transparent. Raise --white-threshold or enable --keep-bg.' });
+        }
+        if (state.jitter && state.jitterMin > state.jitterMax) {
+          msgs.push({ level: 'red', text: 'Invalid jitter range: --jitter-min must be less than or equal to --jitter-max.' });
+        }
+        if (state.widthMode === 'fixed' && state.sigWidthPt <= 0) {
+          msgs.push({ level: 'red', text: '--sig-width-pt must be greater than 0.' });
+        }
+        if (state.dpiEnabled && (state.dpi < 36 || state.dpi > 600)) {
+          msgs.push({ level: 'red', text: '--dpi must be between 36 and 600.' });
+        }
+        if (!state.normalizeA4 && state.widthMode === 'fixed') {
+          msgs.push({ level: 'amber', text: 'Original sizes (--no-normalize-a4) with fixed pt width can look tiny on A0 sheets. Consider switching Width Mode to Ratio (%).' });
+        }
+        if (state.jitter && state.jitterBasis === 'page' && state.marginMode === 'fixed' && state.yMarginPt < 50 && state.anchor === 'bottom-right') {
+          msgs.push({ level: 'amber', text: 'With --jitter-basis page and a small bottom margin, offsets may clamp against the bottom border.' });
+        }
+        if (state.dpiEnabled && state.dpi <= 100) {
+          msgs.push({ level: 'amber', text: `Output rasterized at ${state.dpi} DPI — text becomes non-searchable and fine CAD labels may soften.` });
+        }
+
+        const html = msgs.map(m => {
+          const cls = m.level === 'red'
+            ? 'bg-red-50 border-red-200 text-red-800'
+            : 'bg-amber-50 border-amber-200 text-amber-800';
+          return `<div class="px-3 py-2 rounded-lg border text-[11px] font-medium ${cls}">${escapeHtml(m.text)}</div>`;
+        }).join('');
+
+        $('warningsContainer').innerHTML = html;
+      }
+
+      // Sync UI inputs from state
+      function syncUiFromState() {
+        $('optInput').value = state.input;
+        $('optOutput').value = state.output;
+        $('optSignature').value = state.signature;
+        $('optLog').value = state.log;
+        $('optNormalizeA4').checked = state.normalizeA4;
+        $('optDryRun').checked = state.dryRun;
+
+        $('optSigWidthPt').value = state.sigWidthPt;
+        $('optSigWidthPtRange').value = Math.min(400, Math.max(10, state.sigWidthPt));
+        $('sigWidthMmLabel').textContent = `${(state.sigWidthPt * PT_TO_MM).toFixed(1)} mm`;
+
+        $('optSigWidthRatio').value = state.sigWidthRatio;
+        $('optSigWidthRatioRange').value = state.sigWidthRatio;
+        $('sigWidthRatioPct').textContent = `${Math.round(state.sigWidthRatio * 100)}%`;
+        $('optMinWidthPt').value = state.minWidthPt;
+        $('optMaxWidthPt').value = state.maxWidthPt;
+
+        $('optRightMarginPt').value = state.rightMarginPt;
+        $('optRightMarginPtRange').value = Math.min(450, Math.max(0, state.rightMarginPt));
+        $('rightMarginMmLabel').textContent = `${(state.rightMarginPt * PT_TO_MM).toFixed(1)} mm`;
+
+        $('optYMarginPt').value = state.yMarginPt;
+        $('optYMarginPtRange').value = Math.min(450, Math.max(0, state.yMarginPt));
+        $('yMarginMmLabel').textContent = `${(state.yMarginPt * PT_TO_MM).toFixed(1)} mm`;
+
+        $('optRightMarginRatio').value = state.rightMarginRatio;
+        $('optRightMarginRatioRange').value = state.rightMarginRatio;
+        $('rightMarginRatioPct').textContent = `${Math.round(state.rightMarginRatio * 100)}%`;
+
+        $('optYMarginRatio').value = state.yMarginRatio;
+        $('optYMarginRatioRange').value = state.yMarginRatio;
+        $('yMarginRatioPct').textContent = `${Math.round(state.yMarginRatio * 100)}%`;
+
+        $('optKeepBg').checked = state.keepBg;
+        $('optWhiteThreshold').value = state.whiteThreshold;
+        $('optWhiteThresholdRange').value = state.whiteThreshold;
+        $('thresholdGroup').classList.toggle('opacity-45', state.keepBg);
+        $('thresholdGroup').classList.toggle('pointer-events-none', state.keepBg);
+
+        $('optJitter').checked = state.jitter;
+        $('optJitterMin').value = state.jitterMin;
+        $('optJitterMax').value = state.jitterMax;
+        $('optSeed').value = state.seed;
+        $('jitterControls').classList.toggle('opacity-50', !state.jitter);
+        $('jitterControls').classList.toggle('pointer-events-none', !state.jitter);
+
+        $('optDpiEnabled').checked = state.dpiEnabled;
+        $('optDpi').value = state.dpi;
+        $('optDpiRange').value = state.dpi;
+        $('optJpegQuality').value = state.jpegQuality;
+        $('optJpegQualityRange').value = state.jpegQuality;
+        $('dpiControls').classList.toggle('opacity-50', !state.dpiEnabled);
+        $('dpiControls').classList.toggle('pointer-events-none', !state.dpiEnabled);
+        $('dpiLowWarn').classList.toggle('hidden', state.dpi > 100);
+
+        $('optBatAutoOpen').checked = state.batAutoOpen;
+        $('optShowAllFlags').checked = state.showAllFlags;
+
+        // Width mode visibility
+        $('widthFixedPanel').classList.toggle('hidden', state.widthMode !== 'fixed');
+        $('widthRatioPanel').classList.toggle('hidden', state.widthMode !== 'ratio');
+        document.querySelectorAll('.wmode-btn').forEach(btn => {
+          const active = btn.dataset.widthMode === state.widthMode;
+          btn.className = `wmode-btn px-2.5 py-1 rounded-md transition ${active ? 'font-semibold bg-white text-blueprint-700 shadow-xs' : 'font-medium text-slate-600'}`;
+        });
+
+        // Margin mode visibility
+        $('marginFixedPanel').classList.toggle('hidden', state.marginMode !== 'fixed');
+        $('marginRatioPanel').classList.toggle('hidden', state.marginMode !== 'ratio');
+        document.querySelectorAll('.mmode-btn').forEach(btn => {
+          const active = btn.dataset.marginMode === state.marginMode;
+          btn.className = `mmode-btn px-2.5 py-1 rounded-md transition ${active ? 'font-semibold bg-white text-blueprint-700 shadow-xs' : 'font-medium text-slate-600'}`;
+        });
+
+        // Anchor buttons & dynamic y-margin label
+        document.querySelectorAll('.anchor-btn').forEach(btn => {
+          const active = btn.dataset.anchor === state.anchor;
+          btn.className = `anchor-btn py-1.5 rounded-md text-[11px] transition ${active ? 'font-semibold bg-white text-blueprint-700 shadow-xs' : 'font-medium text-slate-600 hover:text-slate-900'}`;
+        });
+        const isCenter = state.anchor === 'center-right';
+        const yWord = state.anchor === 'top-right' ? 'Top' : 'Bottom';
+        $('yMarginFixedLabel').innerHTML = `${yWord} margin <span class="font-mono text-[10px] text-slate-400">--y-margin-pt</span>`;
+        $('yMarginRatioLabel').innerHTML = `${yWord} margin ratio <span class="font-mono text-[10px] text-slate-400">--y-margin-ratio</span>`;
+        $('optYMarginPt').disabled = isCenter;
+        $('optYMarginPtRange').disabled = isCenter;
+        $('optYMarginRatio').disabled = isCenter;
+        $('optYMarginRatioRange').disabled = isCenter;
+        $('yMarginCenterNote').classList.toggle('hidden', !isCenter);
+        $('yMarginRatioCenterNote').classList.toggle('hidden', !isCenter);
+
+        // Jitter basis buttons
+        document.querySelectorAll('.jbasis-btn').forEach(btn => {
+          const active = btn.dataset.jbasis === state.jitterBasis;
+          btn.className = `jbasis-btn py-1.5 px-2 rounded-md text-[11px] transition ${active ? 'font-semibold bg-white text-blueprint-700 shadow-xs' : 'font-medium text-slate-600 hover:text-slate-900'}`;
+        });
+
+        // DPI chips
+        document.querySelectorAll('.dpi-chip').forEach(btn => {
+          const active = Number(btn.dataset.dpi) === Number(state.dpi);
+          btn.className = `dpi-chip py-1.5 rounded-lg text-xs transition border ${active ? 'font-semibold border-blueprint-600 bg-blueprint-50 text-blueprint-700' : 'font-medium border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`;
+        });
+
+        // Sheet & Orientation buttons
+        document.querySelectorAll('.sheet-btn').forEach(btn => {
+          const active = btn.dataset.sheet === state.sheet;
+          btn.className = `sheet-btn px-2 py-1 rounded-md text-[11px] transition ${active ? 'font-semibold bg-blueprint-600 text-white' : 'font-medium text-slate-600 hover:bg-slate-100'}`;
+        });
+        document.querySelectorAll('.orient-btn').forEach(btn => {
+          const active = btn.dataset.orient === state.orient;
+          btn.className = `orient-btn px-2 py-1 rounded-md text-[11px] transition ${active ? 'font-semibold bg-slate-800 text-white' : 'font-medium text-slate-600 hover:bg-slate-100'}`;
+        });
+      }
+
+      function updateAll() {
+        syncUiFromState();
+        renderWarnings();
+        renderPreview();
+        renderOutputCode();
+      }
+
+      // Tabs
+      document.querySelectorAll('.ctrl-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          state.activeTab = tab.dataset.tab;
+          document.querySelectorAll('.ctrl-tab').forEach(t => {
+            const active = t.dataset.tab === state.activeTab;
+            t.className = `ctrl-tab py-1.5 px-1 rounded-lg text-[11px] transition ${active ? 'font-semibold bg-blueprint-600 text-white shadow-xs' : 'font-medium text-slate-600 hover:bg-slate-100'}`;
+          });
+          document.querySelectorAll('.tab-panel').forEach(p => {
+            p.classList.toggle('hidden', p.id !== `tab-${state.activeTab}`);
+          });
+        });
+      });
+
+      document.querySelectorAll('.out-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          state.activeOut = tab.dataset.out;
+          document.querySelectorAll('.out-tab').forEach(t => {
+            const active = t.dataset.out === state.activeOut;
+            t.className = `out-tab px-2.5 py-1.5 rounded-lg text-xs shrink-0 transition ${active ? 'font-semibold bg-white text-blueprint-700 border border-slate-200 shadow-2xs' : 'font-medium text-slate-600 hover:bg-white'}`;
+          });
+          const isPresets = state.activeOut === 'presets';
+          $('out-code-wrap').classList.toggle('hidden', isPresets);
+          $('out-presets-wrap').classList.toggle('hidden', !isPresets);
+          $('batExtraOpts').classList.toggle('hidden', state.activeOut !== 'batfile');
+          $('showAllFlagsLabel').classList.toggle('hidden', isPresets);
+          if (!isPresets) renderOutputCode();
+          else renderSavedPresets();
+        });
+      });
+
+      // Bind simple text/check inputs
+      const bindVal = (id, key, transform = v => v) => {
+        $(id).addEventListener('input', (e) => {
+          state[key] = transform(e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+          if (key === 'jitter' && state.jitter) simulateJitterSamples();
+          updateAll();
+        });
+      };
+
+      bindVal('optInput', 'input');
+      bindVal('optOutput', 'output');
+      bindVal('optSignature', 'signature');
+      bindVal('optLog', 'log');
+      bindVal('optNormalizeA4', 'normalizeA4');
+      bindVal('optDryRun', 'dryRun');
+      bindVal('optMinWidthPt', 'minWidthPt', v => parseFloat(v) || 0);
+      bindVal('optMaxWidthPt', 'maxWidthPt', v => parseFloat(v) || 0);
+      bindVal('optKeepBg', 'keepBg', v => { state.keepBg = v; processSignatureImage(); return v; });
+      bindVal('optJitter', 'jitter');
+      bindVal('optJitterMin', 'jitterMin', v => parseFloat(v) || 0);
+      bindVal('optJitterMax', 'jitterMax', v => parseFloat(v) || 0);
+      bindVal('optSeed', 'seed');
+      bindVal('optDpiEnabled', 'dpiEnabled');
+      bindVal('optBatAutoOpen', 'batAutoOpen');
+      bindVal('optShowAllFlags', 'showAllFlags');
+      bindVal('optShowCad', 'showCad');
+
+      // Dual slider + number bindings
+      const bindPair = (rangeId, numId, key, after) => {
+        const onChange = (e) => {
+          const val = parseFloat(e.target.value);
+          if (!Number.isNaN(val)) {
+            state[key] = val;
+            if (after) after(val);
+            updateAll();
+          }
+        };
+        $(rangeId).addEventListener('input', onChange);
+        $(numId).addEventListener('input', onChange);
+      };
+
+      bindPair('optSigWidthPtRange', 'optSigWidthPt', 'sigWidthPt');
+      bindPair('optSigWidthRatioRange', 'optSigWidthRatio', 'sigWidthRatio');
+      bindPair('optRightMarginPtRange', 'optRightMarginPt', 'rightMarginPt');
+      bindPair('optYMarginPtRange', 'optYMarginPt', 'yMarginPt');
+      bindPair('optRightMarginRatioRange', 'optRightMarginRatio', 'rightMarginRatio');
+      bindPair('optYMarginRatioRange', 'optYMarginRatio', 'yMarginRatio');
+      bindPair('optWhiteThresholdRange', 'optWhiteThreshold', 'whiteThreshold', () => processSignatureImage());
+      bindPair('optDpiRange', 'optDpi', 'dpi');
+      bindPair('optJpegQualityRange', 'optJpegQuality', 'jpegQuality');
+
+      // Segmented button groups
+      document.querySelectorAll('.anchor-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.anchor = btn.dataset.anchor; updateAll(); });
+      });
+      document.querySelectorAll('.wmode-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.widthMode = btn.dataset.widthMode; updateAll(); });
+      });
+      document.querySelectorAll('.mmode-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.marginMode = btn.dataset.marginMode; updateAll(); });
+      });
+      document.querySelectorAll('.jbasis-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.jitterBasis = btn.dataset.jbasis;
+          if (state.jitter) simulateJitterSamples();
+          updateAll();
+        });
+      });
+      document.querySelectorAll('.dpi-chip').forEach(btn => {
+        btn.addEventListener('click', () => { state.dpi = Number(btn.dataset.dpi); updateAll(); });
+      });
+      document.querySelectorAll('.sheet-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.sheet = btn.dataset.sheet; updateAll(); });
+      });
+      document.querySelectorAll('.orient-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.orient = btn.dataset.orient; updateAll(); });
+      });
+
+      // Simulate Jitter button
+      $('btnSimJitter').addEventListener('click', () => {
+        if (!state.jitter) state.jitter = true;
+        simulateJitterSamples();
+        updateAll();
+      });
+
+      // Quick Header Presets
+      function applyPreset(name) {
+        Object.assign(state, DEFAULTS);
+        if (name === 'a0-full') {
+          state.normalizeA4 = false;
+          state.widthMode = 'ratio';
+          state.sigWidthRatio = 0.11;
+          state.marginMode = 'ratio';
+          state.rightMarginRatio = 0.18;
+          state.yMarginRatio = 0.05;
+          state.sheet = 'A0';
+          state.orient = 'landscape';
+        } else if (name === 'manual-75') {
+          state.jitter = true;
+          state.dpiEnabled = true;
+          state.dpi = 75;
+          simulateJitterSamples();
+        } else if (name === 'dry-run') {
+          state.dryRun = true;
+        }
+        updateAll();
+      }
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+
+      $('btnReset').addEventListener('click', () => {
+        Object.assign(state, DEFAULTS);
+        state.jitterSamples = [];
+        updateAll();
+      });
+
+      // File upload & drag-drop for signature image
+      function handleSigFile(file) {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.sigOriginalImg = img;
+            state.sigFileName = file.name;
+            state.signature = file.name;
+            $('uploadedSigName').textContent = `Loaded: ${file.name} (${img.naturalWidth}×${img.naturalHeight} px)`;
+            $('btnUseSampleSig').classList.remove('hidden');
+            processSignatureImage();
+            updateAll();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      const dropzone = $('dropzone');
+      dropzone.addEventListener('click', () => $('sigFileInput').click());
+      $('sigFileInput').addEventListener('change', (e) => handleSigFile(e.target.files[0]));
+      dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-blueprint-500', 'bg-blueprint-50/50'); });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-blueprint-500', 'bg-blueprint-50/50'));
+      dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-blueprint-500', 'bg-blueprint-50/50');
+        handleSigFile(e.dataTransfer.files[0]);
+      });
+
+      $('btnUseSampleSig').addEventListener('click', () => {
+        state.sigOriginalImg = createSampleSignatureCanvas();
+        state.sigFileName = 'sample signature (built-in)';
+        state.signature = 'signature.png';
+        $('uploadedSigName').textContent = 'Using built-in sample blue signature (white background)';
+        $('btnUseSampleSig').classList.add('hidden');
+        processSignatureImage();
+        updateAll();
+      });
+
+      // Direct Drag-to-Position on Preview Canvas
+      const pCanvas = $('previewCanvas');
+      function pointerToPt(e) {
+        const rect = pCanvas.getBoundingClientRect();
+        const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+        const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+        return {
+          xPt: (cx - viewMetrics.pageX) / viewMetrics.scale,
+          yPt: (cy - viewMetrics.pageY) / viewMetrics.scale,
+        };
+      }
+
+      function hitTestSig(xPt, yPt) {
+        const box = computeSignatureBox(viewMetrics.workW, viewMetrics.workH, state.sigAspect);
+        return (
+          xPt >= box.baseX0 - 6 &&
+          xPt <= box.baseX0 + box.sigW + 6 &&
+          yPt >= box.baseY0 - 6 &&
+          yPt <= box.baseY0 + box.sigH + 6
+        );
+      }
+
+      function onDragStart(e) {
+        const { xPt, yPt } = pointerToPt(e);
+        if (hitTestSig(xPt, yPt)) {
+          const box = computeSignatureBox(viewMetrics.workW, viewMetrics.workH, state.sigAspect);
+          isDraggingSig = true;
+          dragOffsetPt = { x: xPt - box.baseX0, y: yPt - box.baseY0 };
+          pCanvas.style.cursor = 'grabbing';
+          if (e.cancelable) e.preventDefault();
+        }
+      }
+
+      function onDragMove(e) {
+        const { xPt, yPt } = pointerToPt(e);
+        if (!isDraggingSig) {
+          const hovering = hitTestSig(xPt, yPt);
+          if (hovering !== isHoveringSig) {
+            isHoveringSig = hovering;
+            pCanvas.style.cursor = hovering ? 'grab' : 'default';
+            renderPreview();
+          }
+          return;
+        }
+
+        if (e.cancelable) e.preventDefault();
+        const box = computeSignatureBox(viewMetrics.workW, viewMetrics.workH, state.sigAspect);
+        const newX0 = Math.max(0, Math.min(xPt - dragOffsetPt.x, viewMetrics.workW - box.sigW));
+        const newY0 = Math.max(0, Math.min(yPt - dragOffsetPt.y, viewMetrics.workH - box.sigH));
+
+        const newRightMarginPt = Math.max(0, viewMetrics.workW - (newX0 + box.sigW));
+        const newYMarginPt = state.anchor === 'top-right'
+          ? Math.max(0, newY0)
+          : Math.max(0, viewMetrics.workH - (newY0 + box.sigH));
+
+        if (state.marginMode === 'ratio') {
+          state.rightMarginRatio = Number((newRightMarginPt / viewMetrics.workW).toFixed(3));
+          if (state.anchor !== 'center-right') {
+            state.yMarginRatio = Number((newYMarginPt / viewMetrics.workH).toFixed(3));
+          }
+        } else {
+          state.rightMarginPt = Math.round(newRightMarginPt);
+          if (state.anchor !== 'center-right') {
+            state.yMarginPt = Math.round(newYMarginPt);
+          }
+        }
+        if (state.jitter) simulateJitterSamples();
+        updateAll();
+      }
+
+      function onDragEnd() {
+        if (isDraggingSig) {
+          isDraggingSig = false;
+          pCanvas.style.cursor = isHoveringSig ? 'grab' : 'default';
+          renderPreview();
+        }
+      }
+
+      pCanvas.addEventListener('mousedown', onDragStart);
+      window.addEventListener('mousemove', onDragMove);
+      window.addEventListener('mouseup', onDragEnd);
+      pCanvas.addEventListener('touchstart', onDragStart, { passive: false });
+      window.addEventListener('touchmove', onDragMove, { passive: false });
+      window.addEventListener('touchend', onDragEnd);
+
+      // Copy & Download actions
+      $('btnCopyCode').addEventListener('click', () => copyText(getCurrentRawOutput(), $('copyBtnText'), 'Copy'));
+      $('btnDownloadBat').addEventListener('click', downloadCustomBat);
+      $('btnDownloadBatTop').addEventListener('click', downloadCustomBat);
+
+      // Local Presets (localStorage)
+      const STORAGE_KEY = 'pdf_batch_signer_presets_v1';
+      function getSavedPresets() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+        catch { return {}; }
+      }
+      function setSavedPresets(obj) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(obj)); } catch {}
+      }
+
+      function renderSavedPresets() {
+        const list = $('savedPresetsList');
+        const presets = getSavedPresets();
+        const names = Object.keys(presets);
+        if (names.length === 0) {
+          list.innerHTML = `<p class="text-xs text-slate-400 italic py-2">No saved presets yet. Save your current settings above to reuse them anytime.</p>`;
+          return;
+        }
+        list.innerHTML = names.map(name => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50">
+            <span class="text-xs font-medium text-slate-800 truncate">${escapeHtml(name)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button data-load-preset="${escapeHtml(name)}" class="px-2 py-0.5 rounded bg-blueprint-600 text-white text-[11px] font-medium hover:bg-blueprint-700">Load</button>
+              <button data-del-preset="${escapeHtml(name)}" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-red-600 text-[11px] font-medium hover:bg-red-50">Delete</button>
+            </div>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('[data-load-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = getSavedPresets()[btn.dataset.loadPreset];
+            if (p) { Object.assign(state, p); updateAll(); }
+          });
+        });
+        list.querySelectorAll('[data-del-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const all = getSavedPresets();
+            delete all[btn.dataset.delPreset];
+            setSavedPresets(all);
+            renderSavedPresets();
+          });
+        });
+      }
+
+      $('btnSavePreset').addEventListener('click', () => {
+        const name = $('presetNameInput').value.trim();
+        if (!name) return;
+        const snapshot = {};
+        Object.keys(DEFAULTS).forEach(k => snapshot[k] = state[k]);
+        const all = getSavedPresets();
+        all[name] = snapshot;
+        setSavedPresets(all);
+        $('presetNameInput').value = '';
+        renderSavedPresets();
+      });
+
+      $('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(getSavedPresets(), null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pdf-batch-signer-presets.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      $('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            setSavedPresets({ ...getSavedPresets(), ...imported });
+            renderSavedPresets();
+          } catch {}
+        };
+        reader.readAsText(file);
+      });
+
+      // Local Server Modal
+      $('btnServerModal').addEventListener('click', () => $('serverModal').classList.add('modal-open'));
+      $('btnCloseModal').addEventListener('click', () => $('serverModal').classList.remove('modal-open'));
+      $('serverModal').addEventListener('click', (e) => {
+        if (e.target === $('serverModal')) $('serverModal').classList.remove('modal-open');
+      });
+      $('btnCopyFlask').addEventListener('click', () => copyText($('flaskCode').textContent, $('btnCopyFlask'), 'Copy'));
+
+      // Responsive canvas redraw on resize
+      window.addEventListener('resize', renderPreview);
+
+      // Initialize app
+      window.addEventListener('load', () => {
+        state.sigOriginalImg = createSampleSignatureCanvas();
+        processSignatureImage();
+        updateAll();
+      });
+    })();
+  </script>
+</body>
+</html>
