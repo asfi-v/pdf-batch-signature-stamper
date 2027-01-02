@@ -15,14 +15,36 @@ Built with **PyMuPDF** and **Pillow**, it handles the three edge cases that brea
 - Processes ungrouped folders recursively (`.pdf` and `.PDF`), preserving subfolder structure in `pdfs_out/`
 - Leaves source files untouched and skips files inside the output directory
 - Auto-removes white/near-white backgrounds with a configurable RGB threshold and crops empty outer borders
-- Two sizing strategies:
+- Two page-sizing strategies:
   - **A4 normalization** (default): uniform output pages and consistent signature size across every document
   - **Original dimensions** (`--no-normalize-a4`): keeps A4–A0 sheets full scale with fixed-point or proportional signature sizing
+- Optional **random per-page offset (`--jitter`)** with configurable range, basis (`sig` or `page`), and optional `--seed` for reproducible testing
+- Optional **JPEG rasterization (`--dpi` / `--jpeg-quality`)** processed one page at a time to keep memory usage low, printing before/after file sizes (`MB -> MB`) in the console
 - Anchor presets (`bottom-right`, `center-right`, `top-right`) with point or ratio margins
-- `--dry-run` preview mode and per-page CSV audit log (`stamp_audit.csv`) flagging rotations and `CropBox != MediaBox` offsets
+- **One-click Windows launcher (`run_stamp.bat`)** that auto-selects `.venv`, prompts for optional jitter and 75 DPI compression, and accepts CLI flags directly
+- `--dry-run` preview mode and per-page CSV audit log (`stamp_audit.csv`) recording rotations, `CropBox != MediaBox` offsets, jitter shifts, and output DPI
 - Skips encrypted/corrupt PDFs gracefully without aborting the batch
 
 ---
+
+## Repository Structure / Directory tree
+
+```text
+pdf-batch-signature-stamper/
+├── .gitignore
+├── requirements.txt
+├── stamp_right.py
+├── README.md
+├── LICENSE              
+├── pdfs_in/
+│   └── keep the input PDF file
+└── pdfs_out/
+    └── Output PDF File Generated here
+```
+  <img width="997" height="356" alt="image" src="https://github.com/user-attachments/assets/b11a92c6-5a34-43ef-8300-cc96cc20b197" />
+
+---
+
 
 ## Requirements
 
@@ -60,11 +82,6 @@ pip install -r requirements.txt
 ```
 
 ---
-## Repository Structure / Directory tree
-
-<img width="997" height="356" alt="image" src="https://github.com/user-attachments/assets/b11a92c6-5a34-43ef-8300-cc96cc20b197" />
-
----
 
 ## Quick Start
 
@@ -84,29 +101,60 @@ pip install -r requirements.txt
 
 ## Usage Examples
 
-### 1. Default: Normalize A4–A0 pages to A4 (uniform signature size)
+### 1. Default: Normalize A4–A0 pages to A4 (fixed position, vector quality)
 ```bash
 python stamp_right.py
 ```
 
-### 2. Keep original A4–A0 sizes with proportional scaling & margins
+### 2. Random per-page placement shift (`--jitter`)
+Applies a random 5%–10% shift in both X and Y (left/right and up/down) around the anchor on every page:
+```bash
+python stamp_right.py --jitter
+```
+- **Safe default (`--jitter-basis sig`):** calculates 5%–10% from the signature width (at `95 pt` / `~33.5 mm`, that shifts roughly **`±1.7 mm` to `±3.4 mm`** on both axes—subtle and safely clear of borders).
+- **Wider shift (`--jitter-basis page`):** calculates 5%–10% from full page width and height (on A4 portrait, `±10.5–21.0 mm` X and `±14.9–29.7 mm` Y; pair with a larger `--y-margin-pt` so offsets do not clamp against the bottom edge).
+- **Custom shift range and repeatable test seed:**
+  ```bash
+  python stamp_right.py --jitter --jitter-min 10 --jitter-max 20 --seed 42
+  ```
+
+### 3. Reduce output file size (`--dpi`)
+Rasterizes each stamped page to RGB JPEG at the requested DPI (also permanently flattening the signature into the page image):
+```bash
+python stamp_right.py --dpi 75
+```
+For tighter compression (lower JPEG quality):
+```bash
+python stamp_right.py --dpi 75 --jpeg-quality 60
+```
+For better legibility of small dimension text on dense drawings:
+```bash
+python stamp_right.py --dpi 150 --jpeg-quality 75
+```
+
+### 4. Combined: natural placement shift + 75 DPI compression
+```bash
+python stamp_right.py --jitter --dpi 75
+```
+
+### 5. Keep original A4–A0 sizes with proportional scaling & margins
 Best when fine CAD linework on A0/A1 drawings must stay full resolution:
 ```bash
 python stamp_right.py --no-normalize-a4 --sig-width-ratio 0.11 --right-margin-ratio 0.18 --y-margin-ratio 0.05
 ```
 
-### 3. Center-right placement near the edge
+### 6. Center-right placement near the edge
 ```bash
 python stamp_right.py --anchor center-right --right-margin-pt 24
 ```
 
-### 4. Custom paths & stronger white-background cleanup
+### 7. Custom paths & stronger white-background cleanup
 If faint grey scan artifacts appear around ink strokes, lower `--white-threshold` (default `242`):
 ```bash
 python stamp_right.py -i "D:/drawings/in" -o "D:/drawings/out" -s "D:/assets/sig.jpg" --white-threshold 225
 ```
 
-### 5. Signature already has clean transparency
+### 8. Signature already has clean transparency
 ```bash
 python stamp_right.py --keep-bg
 ```
@@ -122,8 +170,15 @@ python stamp_right.py --keep-bg
 | `-s`, `--signature` | `signature.png` | Signature image file (PNG/JPG) |
 | `--log` | `stamp_audit.csv` | Path for the CSV audit report |
 | `--normalize-a4` / `--no-normalize-a4` | Enabled | Fit pages into A4 (preserving orientation) or retain original page dimensions |
-| `--sig-width-pt` | `95.0` | Fixed signature width in PDF points (`~33.5 mm`) |
-| `--sig-width-ratio` | `None` | Width as a fraction of page width (overrides `--sig-width-pt`) |
+| `--dpi` | `None` (off) | Rasterize each stamped page to JPEG at this DPI (`36–600`) to shrink file size and flatten |
+| `--jpeg-quality` | `75` | JPEG quality (`1–100`) used when `--dpi` is set |
+| `--jitter` | Off | Randomly shift signature X/Y position per page |
+| `--jitter-min` | `5.0` | Minimum random shift percentage (`>= 0`, `<= --jitter-max`) |
+| `--jitter-max` | `10.0` | Maximum random shift percentage (`<= 50`) |
+| `--jitter-basis` | `sig` | Reference span for jitter percentage: `sig` (signature width) or `page` (full page width/height) |
+| `--seed` | `None` | Optional integer random seed for reproducible offsets during testing |
+| `--sig-width-pt` | `95.0` | Fixed signature width in PDF points (`~33.5 mm`, must be `> 0`) |
+| `--sig-width-ratio` | `None` | Width as a fraction of page width (`0–1`, overrides `--sig-width-pt`) |
 | `--min-width-pt` / `--max-width-pt` | `45.0` / `260.0` | Clamps width when `--sig-width-ratio` is active |
 | `--anchor` | `bottom-right` | Right-edge anchor: `bottom-right`, `center-right`, or `top-right` |
 | `--right-margin-pt` | `110.0` | Gap from right edge to signature's right edge (`pt`) |
@@ -134,6 +189,25 @@ python stamp_right.py --keep-bg
 | `--dry-run` | Off | Generate only `stamp_audit.csv`; write no PDFs |
 
 > **Unit note:** `1 mm ≈ 2.835 pt` (for reference, A4 is `595.3 × 841.9 pt`).
+
+---
+
+## Audit Log (`stamp_audit.csv`)
+
+Every run writes a per-page audit CSV with the following columns:
+
+| Column | Description |
+| :--- | :--- |
+| `file`, `page` | Relative PDF path and 1-based page number |
+| `orig_rotation_deg` | Original `/Rotate` value (`0`, `90`, `180`, `270`) |
+| `crop_diff` | `True` if `CropBox != MediaBox` (spot-check these sheets first) |
+| `orig_w_mm`, `orig_h_mm` | Visual input dimensions after baking rotation (`mm`) |
+| `orientation` | `portrait` or `landscape` |
+| `out_w_mm`, `out_h_mm` | Output page dimensions (`mm`) |
+| `sig_w_mm`, `sig_h_mm` | Final stamped signature size (`mm`) |
+| `offset_x_mm`, `offset_y_mm` | Actual X/Y shift applied by `--jitter` after page-edge clamping (`0.0` when off) |
+| `out_dpi` | Requested output DPI or `original` when rasterization is off |
+| `status` | `stamped`, `dry_run`, `skipped_encrypted`, or `error: ...` |
 
 ---
 
