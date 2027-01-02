@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import random
 import sys
 from pathlib import Path
 
@@ -39,6 +40,9 @@ CSV_HEADERS = [
     "out_h_mm",
     "sig_w_mm",
     "sig_h_mm",
+    "offset_x_mm",
+    "offset_y_mm",
+    "out_dpi",
     "status",
 ]
 
@@ -47,7 +51,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Batch-stamp a signature image onto mixed-size (A4-A0), mixed-orientation PDFs "
-            "with automatic white-background removal, rotation baking, and optional A4 normalization."
+            "with automatic white-background removal, rotation baking, optional A4 normalization, "
+            "optional random placement jitter, and optional DPI compression."
         )
     )
     parser.add_argument("-i", "--input", type=Path, default=Path("pdfs_in"), help="Input folder (scanned recursively). Default: pdfs_in")
@@ -61,6 +66,51 @@ def parse_args() -> argparse.Namespace:
         action=argparse.BooleanOptionalAction,
         default=True,
         help="Scale every page to A4 while preserving portrait/landscape orientation (use --no-normalize-a4 to keep original dimensions). Default: enabled",
+    )
+
+    # Optional rasterization / size reduction
+    parser.add_argument(
+        "--dpi",
+        type=int,
+        default=None,
+        help="Optional: rasterize each stamped output page to JPEG at this DPI to reduce file size (e.g., 75 or 150). Default: off (keep original vector quality).",
+    )
+    parser.add_argument(
+        "--jpeg-quality",
+        type=int,
+        default=75,
+        help="JPEG quality (1-100) used when --dpi is set. Default: 75",
+    )
+
+    # Optional natural/manual-looking placement jitter
+    parser.add_argument(
+        "--jitter",
+        action="store_true",
+        help="Optional: randomly shift signature position per page between --jitter-min and --jitter-max percent.",
+    )
+    parser.add_argument(
+        "--jitter-min",
+        type=float,
+        default=5.0,
+        help="Minimum random shift percentage when --jitter is enabled. Default: 5.0",
+    )
+    parser.add_argument(
+        "--jitter-max",
+        type=float,
+        default=10.0,
+        help="Maximum random shift percentage when --jitter is enabled. Default: 10.0",
+    )
+    parser.add_argument(
+        "--jitter-basis",
+        choices=("sig", "page"),
+        default="sig",
+        help="Dimension the jitter percentage is based on: 'sig' (signature width, recommended) or 'page' (full page width/height). Default: sig",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Optional random seed for repeatable offsets during testing.",
     )
 
     # Signature sizing
@@ -95,6 +145,14 @@ def parse_args() -> argparse.Namespace:
         parser.error("--sig-width-pt must be greater than 0.")
     if args.sig_width_ratio is not None and not (0 < args.sig_width_ratio < 1):
         parser.error("--sig-width-ratio must be between 0 and 1.")
+    if args.dpi is not None and not (36 <= args.dpi <= 600):
+        parser.error("--dpi must be between 36 and 600.")
+    if not (1 <= args.jpeg_quality <= 100):
+        parser.error("--jpeg-quality must be between 1 and 100.")
+    if args.jitter_min < 0 or args.jitter_max < 0 or args.jitter_min > args.jitter_max:
+        parser.error("--jitter-min and --jitter-max must be >= 0 with min <= max.")
+    if args.jitter_max > 50:
+        parser.error("--jitter-max must be 50 or less.")
     return args
 
 
@@ -139,15 +197,15 @@ def compute_signature_rect(
     work_rect: pymupdf.Rect,
     sig_aspect: float,
     args: argparse.Namespace,
-) -> tuple[pymupdf.Rect, float, float]:
-    """Calculate the signature bounding box within the target visual page rectangle."""
+    rng: random.Random,
+) -> tuple[pymupdf.Rect, float, float, float, float]:
+    """Calculate the signature bounding box (with optional random jitter) within work_rect."""
     if args.sig_width_ratio is not None:
         sig_w = work_rect.width * args.sig_width_ratio
         sig_w = max(args.min_width_pt, min(args.max_width_pt, sig_w))
     else:
         sig_w = args.sig_width_pt
 
-    # Keep signature within 90% of page bounds even on unusually small sheets
     sig_w = min(sig_w, work_rect.width * 0.9)
     sig_h = sig_w * sig_aspect
     if sig_h > work_rect.height * 0.9:
@@ -165,35 +223,54 @@ def compute_signature_rect(
         else args.y_margin_pt
     )
 
-    x1 = work_rect.x1 - right_margin
-    x0 = x1 - sig_w
+    base_x1 = work_rect.x1 - right_margin
+    base_x0 = base_x1 - sig_w
 
     if args.anchor == "bottom-right":
-        y1 = work_rect.y1 - y_margin
-        y0 = y1 - sig_h
+        base_y1 = work_rect.y1 - y_margin
+        base_y0 = base_y1 - sig_h
     elif args.anchor == "top-right":
-        y0 = work_rect.y0 + y_margin
-        y1 = y0 + sig_h
+        base_y0 = work_rect.y0 + y_margin
+        base_y1 = base_y0 + sig_h
     else:  # center-right
         y_mid = (work_rect.y0 + work_rect.y1) / 2.0
-        y0 = y_mid - sig_h / 2.0
-        y1 = y_mid + sig_h / 2.0
+        base_y0 = y_mid - sig_h / 2.0
+        base_y1 = y_mid + sig_h / 2.0
 
-    # Clamp inside visible page rectangle
-    if x0 < work_rect.x0:
-        x0 = work_rect.x0
-        x1 = x0 + sig_w
-    if x1 > work_rect.x1:
-        x1 = work_rect.x1
-        x0 = x1 - sig_w
-    if y0 < work_rect.y0:
-        y0 = work_rect.y0
-        y1 = y0 + sig_h
-    if y1 > work_rect.y1:
-        y1 = work_rect.y1
-        y0 = y1 - sig_h
+    # Clamp base position inside page before applying jitter so logged offsets stay accurate
+    base_x0 = max(work_rect.x0, min(base_x0, work_rect.x1 - sig_w))
+    base_y0 = max(work_rect.y0, min(base_y0, work_rect.y1 - sig_h))
 
-    return pymupdf.Rect(x0, y0, x1, y1), sig_w, sig_h
+    x0, y0 = base_x0, base_y0
+    if args.jitter:
+        if args.jitter_basis == "page":
+            base_span_x = work_rect.width
+            base_span_y = work_rect.height
+        else:
+            # Use sig_w for both axes so wide/short signatures still shift visibly vertically
+            base_span_x = sig_w
+            base_span_y = sig_w
+
+        frac_x = rng.uniform(args.jitter_min, args.jitter_max) / 100.0
+        frac_y = rng.uniform(args.jitter_min, args.jitter_max) / 100.0
+        x0 += rng.choice((-1.0, 1.0)) * base_span_x * frac_x
+        y0 += rng.choice((-1.0, 1.0)) * base_span_y * frac_y
+
+        x0 = max(work_rect.x0, min(x0, work_rect.x1 - sig_w))
+        y0 = max(work_rect.y0, min(y0, work_rect.y1 - sig_h))
+
+    actual_dx = x0 - base_x0
+    actual_dy = y0 - base_y0
+    return pymupdf.Rect(x0, y0, x0 + sig_w, y0 + sig_h), sig_w, sig_h, actual_dx, actual_dy
+
+
+def rasterize_page_to_jpeg(page: pymupdf.Page, dpi: int, jpeg_quality: int) -> bytes:
+    """Render a PDF page to an RGB JPEG byte stream at the requested DPI."""
+    pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csRGB, alpha=False)
+    with Image.frombytes("RGB", (pix.width, pix.height), pix.samples) as page_img:
+        buf = io.BytesIO()
+        page_img.save(buf, format="JPEG", quality=jpeg_quality, optimize=True)
+        return buf.getvalue()
 
 
 def process_pdf(
@@ -203,15 +280,17 @@ def process_pdf(
     sig_bytes: bytes,
     sig_aspect: float,
     args: argparse.Namespace,
+    rng: random.Random,
 ) -> tuple[str, list[list[object]]]:
     """Process a single PDF and return (status, audit_rows)."""
     rows: list[list[object]] = []
     src_doc = pymupdf.open(src_pdf)
     dst_doc = None if args.dry_run else pymupdf.open()
+    out_dpi_label: object = args.dpi if args.dpi is not None else "original"
 
     try:
         if src_doc.needs_pass:
-            rows.append([str(rel_path), "", "", "", "", "", "", "", "", "", "", "skipped_encrypted"])
+            rows.append([str(rel_path)] + [""] * (len(CSV_HEADERS) - 2) + ["skipped_encrypted"])
             return "skipped_encrypted", rows
 
         for page_idx in range(len(src_doc)):
@@ -234,9 +313,39 @@ def process_pdf(
             else:
                 work_rect = vis_rect
 
-            sig_rect, sig_w, sig_h = compute_signature_rect(work_rect, sig_aspect, args)
+            if args.dry_run or dst_doc is None:
+                _, sig_w, sig_h, dx, dy = compute_signature_rect(work_rect, sig_aspect, args, rng)
+            elif args.dpi is not None:
+                stage_doc = pymupdf.open()
+                try:
+                    if args.normalize_a4:
+                        stage_page = stage_doc.new_page(width=work_rect.width, height=work_rect.height)
+                        stage_page.show_pdf_page(
+                            work_rect,
+                            src_doc,
+                            page_idx,
+                            keep_proportion=True,
+                            rotate=0,
+                        )
+                    else:
+                        stage_doc.insert_pdf(src_doc, from_page=page_idx, to_page=page_idx)
+                        stage_page = stage_doc[-1]
+                        work_rect = stage_page.rect
 
-            if not args.dry_run and dst_doc is not None:
+                    sig_rect, sig_w, sig_h, dx, dy = compute_signature_rect(work_rect, sig_aspect, args, rng)
+                    stage_page.insert_image(
+                        sig_rect,
+                        stream=sig_bytes,
+                        overlay=True,
+                        keep_proportion=True,
+                    )
+                    page_jpg = rasterize_page_to_jpeg(stage_page, args.dpi, args.jpeg_quality)
+                finally:
+                    stage_doc.close()
+
+                out_page = dst_doc.new_page(width=work_rect.width, height=work_rect.height)
+                out_page.insert_image(out_page.rect, stream=page_jpg, keep_proportion=False)
+            else:
                 if args.normalize_a4:
                     new_page = dst_doc.new_page(width=work_rect.width, height=work_rect.height)
                     new_page.show_pdf_page(
@@ -250,8 +359,8 @@ def process_pdf(
                     dst_doc.insert_pdf(src_doc, from_page=page_idx, to_page=page_idx)
                     new_page = dst_doc[-1]
                     work_rect = new_page.rect
-                    sig_rect, sig_w, sig_h = compute_signature_rect(work_rect, sig_aspect, args)
 
+                sig_rect, sig_w, sig_h, dx, dy = compute_signature_rect(work_rect, sig_aspect, args, rng)
                 new_page.insert_image(
                     sig_rect,
                     stream=sig_bytes,
@@ -271,6 +380,9 @@ def process_pdf(
                 round(work_rect.height * PT_TO_MM, 1),
                 round(sig_w * PT_TO_MM, 1),
                 round(sig_h * PT_TO_MM, 1),
+                round(dx * PT_TO_MM, 2),
+                round(dy * PT_TO_MM, 2),
+                out_dpi_label,
                 "dry_run" if args.dry_run else "stamped",
             ])
 
@@ -287,6 +399,7 @@ def process_pdf(
 
 def main() -> None:
     args = parse_args()
+    rng = random.Random(args.seed)
 
     if not args.input.exists():
         sys.exit(f"Input folder not found: {args.input}")
@@ -317,13 +430,18 @@ def main() -> None:
         rel_path = src_pdf.relative_to(args.input)
         dst_pdf = args.output / rel_path
         try:
-            status, rows = process_pdf(src_pdf, rel_path, dst_pdf, sig_bytes, sig_aspect, args)
+            status, rows = process_pdf(src_pdf, rel_path, dst_pdf, sig_bytes, sig_aspect, args, rng)
             all_rows.extend(rows)
             counts[status] += 1
-            print(f"[{status.upper()}] {rel_path} ({len(rows)} pages)")
+            if status == "stamped" and dst_pdf.exists():
+                in_mb = src_pdf.stat().st_size / (1024 * 1024)
+                out_mb = dst_pdf.stat().st_size / (1024 * 1024)
+                print(f"[STAMPED] {rel_path} ({len(rows)} pages) | {in_mb:.2f} MB -> {out_mb:.2f} MB")
+            else:
+                print(f"[{status.upper()}] {rel_path} ({len(rows)} pages)")
         except Exception as exc:
             counts["error"] += 1
-            all_rows.append([str(rel_path), "", "", "", "", "", "", "", "", "", "", f"error: {exc}"])
+            all_rows.append([str(rel_path)] + [""] * (len(CSV_HEADERS) - 2) + [f"error: {exc}"])
             print(f"[ERROR] {rel_path}: {exc}")
 
     args.log.parent.mkdir(parents=True, exist_ok=True)
